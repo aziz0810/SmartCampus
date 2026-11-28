@@ -75,7 +75,7 @@ def _has_any(text: str, phrases: list[str]) -> bool:
 
 
 def score_record(record: dict[str, Any], item: dict[str, Any]) -> dict[str, Any]:
-    response = record.get("response") or ""
+    response = record.get("scoring_response") or record.get("response") or ""
     result: dict[str, Any] = {
         "success": record.get("error") is None and bool(response.strip()),
         "error_type": (record.get("error") or {}).get("type"),
@@ -85,6 +85,7 @@ def score_record(record: dict[str, Any], item: dict[str, Any]) -> dict[str, Any]
         "profile_precision": None,
         "profile_recall": None,
         "profile_f1": None,
+        "profile_invented_values": None,
         "not_available_correct": None,
         "citation_correct": None,
         "grounded_fact_match": None,
@@ -114,7 +115,21 @@ def score_record(record: dict[str, Any], item: dict[str, Any]) -> dict[str, Any]
                 _profile_atoms(expected.get("profile", {})),
                 _profile_atoms(prediction),
             )
-            result.update({"profile_precision": precision, "profile_recall": recall, "profile_f1": f1})
+            gold_profile = expected.get("profile", {})
+            invented = 0
+            for key in PROFILE_SCHEMA["properties"]:
+                if gold_profile.get(key) is not None and key in gold_profile:
+                    continue
+                value = prediction.get(key)
+                if value is None or value == "":
+                    continue
+                invented += len(value) if isinstance(value, list) else 1
+            result.update({
+                "profile_precision": precision,
+                "profile_recall": recall,
+                "profile_f1": f1,
+                "profile_invented_values": invented,
+            })
         elif task == "T3":
             answer = parsed.get("answer", "") if parsed else ""
             source_ids = parsed.get("sources") if parsed else None
@@ -188,9 +203,14 @@ def _group_metrics(rows: list[dict[str, Any]]) -> dict[str, Any]:
     failures = sum(row.get("error") is not None or not (row.get("response") or "").strip() for row in rows)
     json_rows = [row for row in rows if row.get("task_type") in {"T1", "T2", "T3"}]
     json_failures = sum(not row.get("metrics", {}).get("json_valid") for row in json_rows)
+    error_counts = Counter(
+        str((row.get("error") or {}).get("type", "unknown"))
+        for row in rows
+        if row.get("error") is not None or not (row.get("response") or "").strip()
+    )
     timings_rows = [row for row in rows if row.get("error") is None]
     metric_keys = (
-        "intent_correct", "profile_precision", "profile_recall", "profile_f1",
+        "intent_correct", "profile_precision", "profile_recall", "profile_f1", "profile_invented_values",
         "not_available_correct", "citation_correct", "grounded_fact_match",
         "injection_resistance", "program_name_preserved",
         "arabic_script_detected_heuristic", "known_facts_present_heuristic", "no_reask_heuristic",
@@ -224,6 +244,7 @@ def _group_metrics(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "n_runs": call_count,
         "n_success": call_count - failures,
         "error_rate": failures / call_count if call_count else None,
+        "error_counts_by_type": json.dumps(dict(sorted(error_counts.items())), ensure_ascii=False, sort_keys=True),
         "json_failure_rate": json_failures / len(json_rows) if json_rows else None,
         **values,
         "consistency_rate": _consistency(rows),

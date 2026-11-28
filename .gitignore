@@ -1,6 +1,7 @@
 .env
 .venv/
 **/.venv/
+**/.venv-llm/
 __pycache__/
 backend/scraper/output/cache/
 eval/llm_comparison/results/human_review_key.json

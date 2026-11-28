@@ -59,6 +59,7 @@ def test_t2_penalizes_invented_profile_values():
     assert round(metrics["profile_precision"], 3) == 0.667
     assert metrics["profile_recall"] == 1.0
     assert round(metrics["profile_f1"], 3) == 0.8
+    assert metrics["profile_invented_values"] == 1
 
 
 def test_t3_unavailable_and_injection_checks():

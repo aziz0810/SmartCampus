@@ -26,6 +26,14 @@ class OllamaProvider(Provider):
         if self._owns_client:
             self.client.close()
 
+    def unload_model(self, model_tag: str) -> None:
+        """Ask Ollama to release a model after its sequential benchmark batch."""
+        response = self.client.post(
+            f"{self.base_url}/api/generate",
+            json={"model": model_tag, "keep_alive": 0, "stream": False},
+        )
+        response.raise_for_status()
+
     def server_version(self) -> str:
         response = self.client.get(f"{self.base_url}/api/version")
         response.raise_for_status()
@@ -63,6 +71,7 @@ class OllamaProvider(Provider):
             "model": model_tag,
             "messages": messages,
             "stream": True,
+            "keep_alive": "5m",
             "options": {
                 "temperature": params["temperature"],
                 "num_predict": params["max_output_tokens"],
@@ -70,10 +79,13 @@ class OllamaProvider(Provider):
         }
         if params.get("seed") is not None:
             request_body["options"]["seed"] = params["seed"]
+        if "think" in params:
+            request_body["think"] = params["think"]
 
         started = time.perf_counter()
         first_token_at: float | None = None
         chunks: list[str] = []
+        thinking_chunks: list[str] = []
         final: dict[str, Any] = {}
         try:
             with self.client.stream("POST", f"{self.base_url}/api/chat", json=request_body) as response:
@@ -88,6 +100,9 @@ class OllamaProvider(Provider):
                     if event.get("error"):
                         return ProviderResult(error={"type": "ollama_error", "message": str(event["error"])})
                     content = event.get("message", {}).get("content", "")
+                    thinking = event.get("message", {}).get("thinking", "")
+                    if thinking:
+                        thinking_chunks.append(thinking)
                     if content:
                         if first_token_at is None:
                             first_token_at = time.perf_counter()
@@ -120,6 +135,7 @@ class OllamaProvider(Provider):
         token_rate = eval_count / eval_duration_s if eval_count and eval_duration_s else None
         return ProviderResult(
             text="".join(chunks),
+            thinking="".join(thinking_chunks),
             usage={
                 "prompt_tokens": final.get("prompt_eval_count"),
                 "completion_tokens": eval_count,

@@ -44,6 +44,48 @@ def test_ollama_stream_captures_text_usage_and_timings():
     assert result.timings["ttft_s"] is not None
 
 
+def test_qwen_think_false_is_sent_and_thinking_field_is_captured():
+    received = {}
+    events = [
+        {"message": {"role": "assistant", "thinking": "internal trace"}, "done": False},
+        {"message": {"role": "assistant", "content": '{"intent":"smalltalk"}'}, "done": True, "eval_count": 2, "eval_duration": 1_000_000},
+    ]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        received.update(json.loads(request.content))
+        payload = b"".join(json.dumps(event).encode() + b"\n" for event in events)
+        return httpx.Response(200, content=payload, request=request)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    provider = OllamaProvider("http://localhost:11434", client=client)
+    try:
+        result = provider.chat(
+            "qwen3:latest", [{"role": "user", "content": "test"}],
+            {"temperature": 0, "max_output_tokens": 16, "think": False},
+        )
+    finally:
+        provider.close()
+    assert received["think"] is False
+    assert result.thinking == "internal trace"
+    assert result.text == '{"intent":"smalltalk"}'
+
+
+def test_unload_uses_keep_alive_zero():
+    received = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        received.update(json.loads(request.content))
+        return httpx.Response(200, json={"done": True}, request=request)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    provider = OllamaProvider("http://localhost:11434", client=client)
+    try:
+        provider.unload_model("phi3")
+    finally:
+        provider.close()
+    assert received == {"model": "phi3", "keep_alive": 0, "stream": False}
+
+
 def test_ollama_timeout_is_returned_as_error():
     def handler(request: httpx.Request) -> httpx.Response:
         raise httpx.ReadTimeout("test timeout", request=request)

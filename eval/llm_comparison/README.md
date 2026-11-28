@@ -1,25 +1,25 @@
 # SmartCampus LLM comparison
 
-This benchmark compares local Ollama models on a fixed set of synthetic
-orientation-assistant tasks. Catalog excerpts come from
+This benchmark compares local Ollama models on the existing 60-question SA-32
+dataset of synthetic orientation-assistant tasks. Catalog excerpts come from
 `backend/seed/iit_scraped_catalog.json`; the scrape is unverified, and excerpts
 are explicitly labeled as synthetic benchmark context rather than confirmed
 official guidance. Tunisian Arabic and Arabizi rows require native review.
 
-## Install and build the starter dataset
+## Install and build the benchmark
 
-Use Python 3.12 and install the isolated benchmark requirements:
+Use Python 3.13 (or a compatible Python) and install the isolated benchmark requirements:
 
 ```powershell
-py -3.12 -m venv .venv-llm
-.\.venv-llm\Scripts\Activate.ps1
+python -m venv eval\llm_comparison\.venv-llm
+.\eval\llm_comparison\.venv-llm\Scripts\Activate.ps1
 python -m pip install -r eval/llm_comparison/requirements.txt
 python -m dataset.build_starter
 ```
 
-The checked-in model list is in `models.yaml`. It includes the requested
-`phi3`, `gemma2:2b`, `llama3.2`, and `mistral` tags, plus `qwen3.5:4b` as an
-Apache-2.0 candidate. The model specs, exact tag, digest, and quantization are
+The checked-in model list is in `models.yaml`. It includes `phi3`, `gemma2:2b`,
+`llama3.2`, `mistral`, and the locally installed `qwen3:latest` tag. The model
+specs, exact tag, digest, and quantization are
 recorded from the running Ollama server at benchmark time. No weights are
 downloaded automatically. Install a tag with `ollama pull <tag>` before running
 it; Ollama must be reachable at `OLLAMA_BASE_URL` (default
@@ -30,15 +30,23 @@ it; Ollama must be reachable at `OLLAMA_BASE_URL` (default
 From the repository root:
 
 ```powershell
-python -m eval.llm_comparison.run --models models.yaml --dataset dataset/starter_prompts.jsonl --limit-prompts 3 --model phi3
+python -m eval.llm_comparison.run --limit-prompts 3 --model gemma2-2b --repeats 1
 ```
 
 The path resolver accepts paths relative to the repository root or this
 directory. Remove `--limit-prompts 3 --model phi3` to run the selected dataset
-on all enabled models. Defaults are three sequential repeats, temperature 0,
+on all enabled models. Defaults are two sequential repeats, temperature 0,
 seed 42 where supported, 512 max output tokens, and a 120-second timeout. Each
 local model receives one recorded warm-up excluded from summary metrics. The
 runner never downloads models and never logs API keys.
+
+`--max-tokens` and `--timeout` can override output size and per-call timeout.
+Set `$env:RESULTS_DIR` to a path outside OneDrive when desired; it is used as
+the default output location. Raw JSONL appends flush each record and retry
+briefly on Windows `PermissionError`. Models run one at a time and are unloaded
+after each model's batch. Qwen3 uses Ollama's documented `think: false` request
+flag; its raw output and separate thinking field are retained, with thinking
+excluded from scoring.
 
 Missing tags are recorded as `not_installed` in `results/run_metadata.json`;
 the report will not fabricate model responses or scores. Reruns resume from
@@ -50,6 +58,8 @@ completed `(model, prompt, repeat)` rows in `results/raw_runs.jsonl`.
 - `results/summary.csv`: metrics by model, task, and language style.
 - `results/report.md`: raw metrics, proposal score, limitations, charts, and
   role suggestions. It makes no significance claims.
+- `results/report.html`: browser-readable report with metrics, model metadata,
+  charts, and limitations.
 - `results/human_review_blind.csv`: shuffled sample with model IDs hidden.
 - `results/human_review_key.json`: local key used to merge ratings; ignored by
   Git. Do not give this file to blind raters.
@@ -63,6 +73,9 @@ python -m eval.llm_comparison.run --merge-human eval/llm_comparison/results/huma
 See `human_rating_rubric.md` for the short rating guide. Human scores are
 reported separately and are not part of the default weighted score. The
 optional LLM judge is off.
+
+Open `results/report.html` in a browser after a completed run. The HTML links to
+the CSV and raw JSONL and references the generated charts by relative path.
 
 ## Scoring notes
 
