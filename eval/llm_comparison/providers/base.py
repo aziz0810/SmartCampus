@@ -8,6 +8,7 @@ from typing import Any
 @dataclass
 class ProviderResult:
     text: str = ""
+    thinking: str = ""
     usage: dict[str, Any] = field(default_factory=dict)
     timings: dict[str, Any] = field(default_factory=dict)
     error: dict[str, Any] | None = None

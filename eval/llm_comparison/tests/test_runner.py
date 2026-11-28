@@ -69,3 +69,22 @@ def test_format_context_shows_optional_source_text():
 
     title_only = runner._format_context({"sources": [{"id": "S1", "title": "Titre"}]})
     assert "excerpt" not in title_only
+
+
+def test_sa32_is_default_dataset_and_results_dir_environment_is_supported(monkeypatch):
+    from eval.llm_comparison import config
+
+    assert config.DEFAULT_DATASET_FILE.name == "sa32_questions.jsonl"
+    custom = runner.Path("outside results")
+    monkeypatch.setenv("RESULTS_DIR", str(custom))
+    assert config.results_dir_from_env() == custom
+
+
+def test_jsonl_append_preserves_arabic_script(tmp_path):
+    path = tmp_path / "arabic.jsonl"
+    record = {"response": "مرحبا، كيف يمكنني مساعدتك؟"}
+    runner._append_jsonl(path, record)
+    raw_text = path.read_text(encoding="utf-8")
+    assert "مرحبا" in raw_text
+    assert "\\u0645" not in raw_text
+    assert runner._read_raw(path) == [record]

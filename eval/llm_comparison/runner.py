@@ -8,6 +8,7 @@ import platform
 import subprocess
 import time
 import uuid
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -30,6 +31,7 @@ PROMPT_VERSION = "v1"
 SYSTEM_PROMPT_PATH = PACKAGE_ROOT / "prompts" / PROMPT_VERSION / "system.txt"
 USER_TEMPLATE_PATH = PACKAGE_ROOT / "prompts" / PROMPT_VERSION / "user_template.txt"
 VERSIONED_LIBRARIES = ("httpx", "pydantic", "PyYAML", "jsonschema", "pandas", "matplotlib", "pytest", "psutil")
+JSONL_APPEND_RETRIES = 5
 
 
 def _sha256_bytes(value: bytes) -> str:
@@ -123,10 +125,18 @@ def _read_raw(path: Path) -> list[dict[str, Any]]:
 
 def _append_jsonl(path: Path, record: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8", newline="\n") as stream:
-        stream.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n")
-        stream.flush()
-        os.fsync(stream.fileno())
+    payload = json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n"
+    for attempt in range(JSONL_APPEND_RETRIES):
+        try:
+            with path.open("a", encoding="utf-8", newline="\n") as stream:
+                stream.write(payload)
+                stream.flush()
+                os.fsync(stream.fileno())
+            return
+        except PermissionError:
+            if attempt + 1 == JSONL_APPEND_RETRIES:
+                raise
+            time.sleep(0.15 * (attempt + 1))
 
 
 def _model_signature(model_meta: dict[str, Any] | None, model_tag: str) -> str:
@@ -220,6 +230,8 @@ def _record(
         "params": params,
         "messages": messages,
         "response": result.text,
+        "thinking": result.thinking,
+        "scoring_response": re.sub(r"(?s)<think>.*?</think>", "", result.text).strip(),
         "usage": result.usage,
         "timings": result.timings,
         "cost_usd": 0.0,
@@ -235,6 +247,8 @@ def run_benchmark(
     repeats: int | None = None,
     limit_prompts: int | None = None,
     model_ids: set[str] | None = None,
+    max_tokens: int | None = None,
+    timeout_seconds: float | None = None,
 ) -> dict[str, Any]:
     models_path = resolve_input_path(models_path)
     dataset_path = resolve_input_path(dataset_path)
@@ -261,11 +275,15 @@ def run_benchmark(
     count = config.benchmark.repeats if repeats is None else repeats
     if count < 1:
         raise ValueError("Repeats must be positive")
+    max_tokens_value = config.benchmark.max_output_tokens if max_tokens is None else max_tokens
+    timeout_value = config.benchmark.timeout_seconds if timeout_seconds is None else timeout_seconds
+    if max_tokens_value < 1 or timeout_value <= 0:
+        raise ValueError("Max tokens and timeout must be positive")
     params = {
         "temperature": config.benchmark.temperature,
         "seed": config.benchmark.seed,
-        "max_output_tokens": config.benchmark.max_output_tokens,
-        "timeout_seconds": config.benchmark.timeout_seconds,
+        "max_output_tokens": max_tokens_value,
+        "timeout_seconds": timeout_value,
     }
     params_hash = _sha256_bytes(json.dumps(params, sort_keys=True).encode("utf-8"))
     raw_path = results_dir / "raw_runs.jsonl"
@@ -273,16 +291,16 @@ def run_benchmark(
     raw_path.parent.mkdir(parents=True, exist_ok=True)
     raw_path.touch(exist_ok=True)
     raw_rows = _read_raw(raw_path)
-    completed = _completed_keys(raw_rows, dataset_hash, prompt_hash, params)
     run_id = str(uuid.uuid4())
     statuses: dict[str, dict[str, Any]] = {}
+    params_hashes: dict[str, str] = {}
     machine = machine_metadata()
 
     for model in enabled_models:
         if model.provider != "ollama":
             statuses[model.id] = {"status": "deferred", "reason": "Meta adapter awaits official endpoint/auth details"}
             continue
-        provider = OllamaProvider(config.benchmark.ollama_base_url, config.benchmark.timeout_seconds)
+        provider = OllamaProvider(config.benchmark.ollama_base_url, timeout_value)
         try:
             model_meta = provider.inspect_model(model.tag)
         except ModelUnavailable as exc:
@@ -294,7 +312,19 @@ def run_benchmark(
             provider.close()
             continue
 
+        model_meta = {
+            **model_meta,
+            "license": model.license,
+            "model_card_url": model.model_card_url,
+        }
         signature = _model_signature(model_meta, model.tag)
+        model_params = {
+            **params,
+            **({"think": config.benchmark.thinking} if model.tag.split(":", 1)[0] == "qwen3" else {}),
+        }
+        model_params_hash = _sha256_bytes(json.dumps(model_params, sort_keys=True).encode("utf-8"))
+        params_hashes[model.id] = model_params_hash
+        completed = _completed_keys(raw_rows, dataset_hash, prompt_hash, model_params)
         statuses[model.id] = {
             "status": "ready",
             "tag": model.tag,
@@ -306,7 +336,7 @@ def run_benchmark(
             and row.get("model_signature") == signature
             and row.get("is_warmup")
             and row.get("prompt_hash") == prompt_hash
-            and row.get("params_hash") == params_hash
+            and row.get("params_hash") == model_params_hash
             for row in raw_rows
         )
         if not warmup_exists:
@@ -314,7 +344,7 @@ def run_benchmark(
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": "Warm-up only. Reply with exactly: OK"},
             ]
-            result = _safe_chat(provider, model.tag, warmup_messages, params)
+            result = _safe_chat(provider, model.tag, warmup_messages, model_params)
             warmup_record = _record(
                 run_id=run_id,
                 model_id=model.id,
@@ -323,8 +353,8 @@ def run_benchmark(
                 model_signature=signature,
                 dataset_hash=dataset_hash,
                 prompt_hash=prompt_hash,
-                params_hash=params_hash,
-                params=params,
+                params_hash=model_params_hash,
+                params=model_params,
                 result=result,
                 prompt_id="__warmup__",
                 task_type="warmup",
@@ -342,7 +372,7 @@ def run_benchmark(
                 if key in completed:
                     continue
                 messages = build_messages(item, system_prompt, user_template)
-                result = _safe_chat(provider, model.tag, messages, params)
+                result = _safe_chat(provider, model.tag, messages, model_params)
                 record = _record(
                     run_id=run_id,
                     model_id=model.id,
@@ -351,8 +381,8 @@ def run_benchmark(
                     model_signature=signature,
                     dataset_hash=dataset_hash,
                     prompt_hash=prompt_hash,
-                    params_hash=params_hash,
-                    params=params,
+                    params_hash=model_params_hash,
+                    params=model_params,
                     result=result,
                     prompt_id=item["id"],
                     task_type=item["task_type"],
@@ -364,7 +394,14 @@ def run_benchmark(
                 _append_jsonl(raw_path, record)
                 raw_rows.append(record)
                 completed.add(key)
-        provider.close()
+        try:
+            unload = getattr(provider, "unload_model", None)
+            if unload is not None:
+                unload(model.tag)
+        except Exception as exc:
+            statuses[model.id]["unload_error"] = type(exc).__name__
+        finally:
+            provider.close()
 
     metadata_entry = {
         "run_id": run_id,
@@ -389,6 +426,7 @@ def run_benchmark(
         "dataset_hash": dataset_hash,
         "prompt_hash": prompt_hash,
         "params_hash": params_hash,
+        "params_hashes": params_hashes,
         "prompt_ids": {item["id"] for item in dataset},
         "repeats": count,
     }

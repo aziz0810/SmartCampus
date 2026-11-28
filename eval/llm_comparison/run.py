@@ -8,8 +8,8 @@ from typing import Any
 from eval.llm_comparison.config import (
     DEFAULT_DATASET_FILE,
     DEFAULT_MODELS_FILE,
-    DEFAULT_RESULTS_DIR,
     load_models_file,
+    results_dir_from_env,
     resolve_input_path,
 )
 from eval.llm_comparison.dataset.loader import load_jsonl
@@ -46,7 +46,7 @@ def _current_raw_rows(
     *,
     dataset_hash: str,
     prompt_hash: str,
-    params_hash: str,
+    params_hashes: dict[str, str],
     prompt_ids: set[str],
     models: list[Any],
     repeats: int,
@@ -56,7 +56,7 @@ def _current_raw_rows(
         row for row in raw_rows
         if row.get("dataset_hash") == dataset_hash
         and row.get("prompt_hash") == prompt_hash
-        and row.get("params_hash") == params_hash
+        and row.get("params_hash") == params_hashes.get(row.get("model_id"))
         and row.get("model_id") in tags
         and row.get("model_tag") == tags[row["model_id"]]
         and (row.get("is_warmup") or (row.get("prompt_id") in prompt_ids and isinstance(row.get("repeat"), int) and row["repeat"] <= repeats))
@@ -67,9 +67,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run or report the SmartCampus local LLM benchmark.")
     parser.add_argument("--models", type=Path, default=DEFAULT_MODELS_FILE)
     parser.add_argument("--dataset", type=Path, default=DEFAULT_DATASET_FILE)
-    parser.add_argument("--results-dir", type=Path, default=DEFAULT_RESULTS_DIR)
+    parser.add_argument("--results-dir", type=Path, default=results_dir_from_env())
     parser.add_argument("--repeats", type=int)
     parser.add_argument("--limit-prompts", type=int)
+    parser.add_argument("--max-tokens", type=int)
+    parser.add_argument("--timeout", type=float)
     parser.add_argument("--model", action="append", dest="models_only", help="Model id to run; may be repeated")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--export-human", action="store_true", help="Create a blinded human-rating CSV from existing successful runs")
@@ -124,6 +126,8 @@ def main() -> None:
         repeats=args.repeats,
         limit_prompts=args.limit_prompts,
         model_ids=set(args.models_only) if args.models_only else None,
+        max_tokens=args.max_tokens,
+        timeout_seconds=args.timeout,
     )
     selected_dataset = dataset[:args.limit_prompts] if args.limit_prompts else dataset
     all_raw_rows = _read_raw(result["raw_path"])
@@ -131,7 +135,7 @@ def main() -> None:
         all_raw_rows,
         dataset_hash=result["dataset_hash"],
         prompt_hash=result["prompt_hash"],
-        params_hash=result["params_hash"],
+        params_hashes=result["params_hashes"],
         prompt_ids={item["id"] for item in selected_dataset},
         models=models,
         repeats=result["repeats"],
@@ -163,6 +167,7 @@ def main() -> None:
     print(f"Summary rows: {len(summary)}")
     print(f"Model status: {statuses or 'no enabled models selected'}")
     print(f"Report: {args.results_dir / 'report.md'}")
+    print(f"HTML report: {args.results_dir / 'report.html'}")
 
 
 if __name__ == "__main__":

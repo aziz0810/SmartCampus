@@ -10,8 +10,14 @@ from pydantic import BaseModel, ConfigDict, Field
 PACKAGE_ROOT = Path(__file__).resolve().parent
 REPO_ROOT = PACKAGE_ROOT.parents[1]
 DEFAULT_MODELS_FILE = PACKAGE_ROOT / "models.yaml"
-DEFAULT_DATASET_FILE = PACKAGE_ROOT / "dataset" / "starter_prompts.jsonl"
-DEFAULT_RESULTS_DIR = PACKAGE_ROOT / "results"
+DEFAULT_DATASET_FILE = PACKAGE_ROOT / "dataset" / "sa32_questions.jsonl"
+
+
+def results_dir_from_env() -> Path:
+    return Path(os.getenv("RESULTS_DIR", str(PACKAGE_ROOT / "results"))).expanduser()
+
+
+DEFAULT_RESULTS_DIR = results_dir_from_env()
 
 
 class ModelSpec(BaseModel):
@@ -21,6 +27,8 @@ class ModelSpec(BaseModel):
     provider: Literal["ollama", "meta"]
     tag: str
     enabled: bool = True
+    license: str | None = None
+    model_card_url: str | None = None
     input_price_per_million: float | None = None
     output_price_per_million: float | None = None
     pricing_source: str | None = None
@@ -35,6 +43,7 @@ class BenchmarkSettings(BaseModel):
     seed: int | None = 42
     max_output_tokens: int = Field(default=512, ge=1)
     timeout_seconds: float = Field(default=120.0, gt=0)
+    thinking: bool = False
     ollama_base_url: str = "http://localhost:11434"
     weights: dict[str, float] = Field(
         default_factory=lambda: {
