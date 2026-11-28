@@ -1,6 +1,7 @@
 from pathlib import Path
+from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import AliasChoices, Field, SecretStr, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
@@ -8,7 +9,7 @@ ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
+    model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore", populate_by_name=True)
 
     db_host: str = "localhost"
     db_port: int = 5432
@@ -22,6 +23,48 @@ class Settings(BaseSettings):
     visitor_session_max_messages: int = Field(default=100, gt=0)
     visitor_memory_max_messages: int = Field(default=20, gt=0, le=100)
     visitor_message_max_length: int = Field(default=4000, gt=0, le=20000)
+    llm_provider: Literal["ollama"] = "ollama"
+    # Development default from SA-33; SA-34 owns final model selection.
+    llm_model: str = Field(default="qwen3:8b", min_length=1, max_length=120)
+    llm_fallback_model: str = Field(default="aya", min_length=1, max_length=120)
+    llm_base_url: str = Field(
+        default="http://localhost:11434",
+        validation_alias=AliasChoices("LLM_BASE_URL", "OLLAMA_BASE_URL"),
+    )
+    llm_api_key: SecretStr | None = None
+    api_access_token: SecretStr | None = None
+    llm_connect_timeout_seconds: float = Field(default=5.0, gt=0, le=30)
+    llm_timeout_seconds: float = Field(default=120.0, gt=0, le=600)
+    llm_max_output_tokens: int = Field(default=512, ge=1, le=2048)
+    llm_temperature: float = Field(default=0.2, ge=0, le=2)
+    llm_keep_alive: str = Field(default="10m", min_length=1, max_length=32)
+    llm_max_retries: int = Field(default=1, ge=0, le=1)
+    llm_retry_backoff_seconds: float = Field(default=0.25, ge=0, le=2)
+    llm_concurrency_limit: int = Field(default=2, ge=1, le=32)
+    llm_queue_timeout_seconds: float = Field(default=2.0, gt=0, le=30)
+    llm_rate_limit_per_minute: int = Field(default=0, ge=0, le=10000)
+    llm_warmup_on_startup: bool = False
+    log_llm_content: bool = False
+
+    @field_validator("api_access_token", "llm_api_key", mode="before")
+    @classmethod
+    def normalize_optional_secrets(cls, value: object, info: ValidationInfo) -> object:
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return None
+        if info.field_name == "api_access_token":
+            secret = value.get_secret_value() if isinstance(value, SecretStr) else str(value)
+            if len(secret) < 32:
+                raise ValueError("API_ACCESS_TOKEN must contain at least 32 characters.")
+        return value
+
+    @model_validator(mode="after")
+    def content_logs_only_in_local_environments(self) -> "Settings":
+        if self.log_llm_content and self.app_env.lower() not in {"development", "dev", "test"}:
+            raise ValueError("LLM content logging is available only in development or test environments.")
+        if self.app_env.lower() in {"production", "prod"}:
+            if self.api_access_token is None:
+                raise ValueError("API_ACCESS_TOKEN must be configured outside local development.")
+        return self
 
     @property
     def database_url(self) -> URL:
