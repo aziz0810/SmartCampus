@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
@@ -6,6 +7,9 @@ from contextlib import asynccontextmanager, suppress
 from fastapi import FastAPI
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.config import settings
+from app.llm.base import LLMError
+from app.llm.factory import create_chat_service
 from app.services.visitor_sessions import purge_expired_visitor_sessions
 
 logger = logging.getLogger(__name__)
@@ -22,11 +26,26 @@ async def _cleanup_expired_sessions() -> None:
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    chat_service = create_chat_service()
+    app.state.chat_service = chat_service
     cleanup_task = asyncio.create_task(_cleanup_expired_sessions())
     try:
+        if settings.llm_warmup_on_startup:
+            try:
+                await chat_service.provider.warmup(
+                    model=chat_service.primary_model,
+                    keep_alive=chat_service.keep_alive,
+                )
+            except LLMError:
+                logger.warning(json.dumps({
+                    "event": "llm_warmup_failed",
+                    "provider": settings.llm_provider,
+                    "model": chat_service.primary_model,
+                }, separators=(",", ":")))
         yield
     finally:
         cleanup_task.cancel()
         with suppress(asyncio.CancelledError):
             await cleanup_task
+        await chat_service.provider.close()
