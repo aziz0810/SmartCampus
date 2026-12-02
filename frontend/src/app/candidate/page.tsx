@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 
 import {
   addVisitorMessage,
@@ -12,10 +12,44 @@ import {
   VisitorMessage,
   VisitorSession,
 } from "@/lib/api";
+import {
+  apiAddConversationMessage,
+  apiClaimVisitorSession,
+  apiCreateConversation,
+  apiDeleteConversation,
+  apiGetConversation,
+  apiGetMyProfile,
+  apiListConversations,
+  apiUpdateMyProfile,
+  AuthApiError,
+  CandidateProfileOut,
+  ConversationDetailOut,
+  ConversationSummaryOut,
+} from "@/lib/authApi";
+import { useAuth } from "@/lib/authContext";
 
-const storageKey = "smartcampus.visitor-session";
+const VISITOR_STORAGE_KEY = "smartcampus.visitor-session";
 
-export default function CandidatePage() {
+function readPendingVisitorSession(): VisitorSession | null {
+  if (typeof window === "undefined") return null;
+  const raw = sessionStorage.getItem(VISITOR_STORAGE_KEY);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as VisitorSession;
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Guest Visitor Chat (Free access without account)
+// ---------------------------------------------------------------------------
+
+function VisitorChatPanel({
+  onRequestAuth,
+}: {
+  onRequestAuth: (mode: "login" | "register") => void;
+}) {
   const [session, setSession] = useState<VisitorSession | null>(null);
   const [messages, setMessages] = useState<VisitorMessage[]>([]);
   const [content, setContent] = useState("");
@@ -24,7 +58,7 @@ export default function CandidatePage() {
   const [remaining, setRemaining] = useState<number | null>(null);
 
   function resetSession(message: string) {
-    sessionStorage.removeItem(storageKey);
+    sessionStorage.removeItem(VISITOR_STORAGE_KEY);
     setSession(null);
     setMessages([]);
     setRemaining(null);
@@ -40,19 +74,14 @@ export default function CandidatePage() {
   }
 
   useEffect(() => {
-    const stored = sessionStorage.getItem(storageKey);
-    if (!stored) return;
-    try {
-      const restored = JSON.parse(stored) as VisitorSession;
-      setSession(restored);
-      setRemaining(restored.messages_remaining);
-      getVisitorMessages(restored.session_id, restored.access_token)
-        .then(setMessages)
-        .catch((cause: unknown) => handleError(cause, "Échec de chargement."));
-    } catch {
-      sessionStorage.removeItem(storageKey);
-      setError("La session locale est illisible. Créez-en une nouvelle.");
-    }
+    const restored = readPendingVisitorSession();
+    if (!restored) return;
+    setSession(restored);
+    setRemaining(restored.messages_remaining);
+    getVisitorMessages(restored.session_id, restored.access_token)
+      .then(setMessages)
+      .catch((cause: unknown) => handleError(cause, "Échec de chargement."));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function startSession() {
@@ -60,7 +89,7 @@ export default function CandidatePage() {
     setError("");
     try {
       const created = await createVisitorSession();
-      sessionStorage.setItem(storageKey, JSON.stringify(created));
+      sessionStorage.setItem(VISITOR_STORAGE_KEY, JSON.stringify(created));
       setSession(created);
       setRemaining(created.message_limit);
       setMessages([]);
@@ -74,7 +103,6 @@ export default function CandidatePage() {
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!session || !content.trim()) return;
-
     setBusy(true);
     setError("");
     try {
@@ -83,14 +111,11 @@ export default function CandidatePage() {
         session.access_token,
         content.trim(),
       );
-      setMessages((current) => [...current, added.message].slice(-session.memory_limit));
+      setMessages((cur) => [...cur, added.message].slice(-session.memory_limit));
       setRemaining(added.messages_remaining);
-      const updatedSession = {
-        ...session,
-        messages_remaining: added.messages_remaining,
-      };
-      sessionStorage.setItem(storageKey, JSON.stringify(updatedSession));
-      setSession(updatedSession);
+      const updated = { ...session, messages_remaining: added.messages_remaining };
+      sessionStorage.setItem(VISITOR_STORAGE_KEY, JSON.stringify(updated));
+      setSession(updated);
       setContent("");
     } catch (cause) {
       handleError(cause, "Échec d’envoi.");
@@ -105,7 +130,7 @@ export default function CandidatePage() {
     setError("");
     try {
       await deleteVisitorSession(session.session_id, session.access_token);
-      sessionStorage.removeItem(storageKey);
+      sessionStorage.removeItem(VISITOR_STORAGE_KEY);
       setSession(null);
       setMessages([]);
       setRemaining(null);
@@ -121,68 +146,692 @@ export default function CandidatePage() {
   }
 
   return (
-    <main className="page-shell">
-      <Link href="/" className="back-link">
-        ← Accueil
-      </Link>
-      <section className="panel">
-        <p className="eyebrow">Espace candidat</p>
-        <h1>Conversation visiteur</h1>
-        <p>
-          La session est temporaire, liée à cet onglet et supprimable à tout
-          moment. Le dialogue IA sera branché par un ticket ultérieur.
-        </p>
+    <section className="panel">
+      <p className="eyebrow">Espace visiteur (sans compte)</p>
+      <h1>Conversation invitée</h1>
+      <p>
+        Accès libre sans inscription. Votre session est temporaire (liée à cet
+        onglet) et vous pourrez l’associer à votre compte candidat à tout moment.
+      </p>
 
-        {!session ? (
+      {!session ? (
+        <div className="button-row">
           <button className="primary-button" onClick={startSession} disabled={busy}>
             {busy ? "Création…" : "Commencer sans compte"}
           </button>
+          <button
+            className="secondary-button"
+            type="button"
+            onClick={() => onRequestAuth("login")}
+          >
+            Se connecter
+          </button>
+          <button
+            className="secondary-button"
+            type="button"
+            onClick={() => onRequestAuth("register")}
+          >
+            Créer un compte candidat
+          </button>
+        </div>
+      ) : (
+        <>
+          <p className="session-meta">
+            Session temporaire valable jusqu’au{" "}
+            {new Date(session.expires_at).toLocaleString("fr-FR")} ·{" "}
+            {remaining ?? session.message_limit} messages restants
+          </p>
+
+          <div className="claim-banner">
+            <p>
+              Vous souhaitez sauvegarder cette conversation dans votre dossier ?
+              Connectez-vous ou créez un compte candidat.
+            </p>
+            <div className="button-row">
+              <button
+                className="primary-button"
+                type="button"
+                onClick={() => onRequestAuth("register")}
+              >
+                Créer un compte
+              </button>
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => onRequestAuth("login")}
+              >
+                Se connecter
+              </button>
+            </div>
+          </div>
+
+          <div className="message-list" aria-live="polite">
+            {messages.length === 0 ? (
+              <p>Aucun message enregistré.</p>
+            ) : (
+              messages.map((message) => (
+                <article className="message" key={message.id}>
+                  <strong>{message.role === "user" ? "Vous" : "Assistant"}</strong>
+                  <p>{message.content}</p>
+                </article>
+              ))
+            )}
+          </div>
+
+          <form className="message-form" onSubmit={sendMessage}>
+            <label htmlFor="visitor-message">Votre message</label>
+            <textarea
+              id="visitor-message"
+              maxLength={4000}
+              value={content}
+              onChange={(event) => setContent(event.target.value)}
+              required
+            />
+            <div className="button-row">
+              <button className="primary-button" disabled={busy || !content.trim()}>
+                {busy ? "Envoi…" : "Envoyer"}
+              </button>
+              <button
+                className="secondary-button"
+                type="button"
+                disabled={busy}
+                onClick={endSession}
+              >
+                Terminer et supprimer la session
+              </button>
+            </div>
+          </form>
+        </>
+      )}
+      {error && (
+        <p className="error-message" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Candidate Login / Registration Panel
+// ---------------------------------------------------------------------------
+
+function CandidateAuthPanel({
+  initialMode,
+  onCancel,
+  onSuccess,
+}: {
+  initialMode: "login" | "register";
+  onCancel: () => void;
+  onSuccess: () => void;
+}) {
+  const { login, register } = useAuth();
+  const [mode, setMode] = useState<"login" | "register">(initialMode);
+  const [email, setEmail] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const hasGuestSession = Boolean(readPendingVisitorSession());
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      if (mode === "login") {
+        await login(email, password);
+      } else {
+        await register(email, fullName, password);
+      }
+      onSuccess();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Erreur d’authentification.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="panel">
+      <p className="eyebrow">Espace candidat</p>
+      <h1>{mode === "login" ? "Connexion candidat" : "Créer un compte candidat"}</h1>
+      {hasGuestSession && (
+        <p className="session-meta">
+          Votre session invitée en cours est conservée. Après identification,
+          nous vous proposerons de l’associer à votre compte.
+        </p>
+      )}
+
+      <form className="auth-form" onSubmit={handleSubmit}>
+        {mode === "register" && (
+          <div className="form-field">
+            <label htmlFor="full-name">Nom complet</label>
+            <input
+              id="full-name"
+              type="text"
+              minLength={2}
+              required
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+            />
+          </div>
+        )}
+        <div className="form-field">
+          <label htmlFor="candidate-email">Email</label>
+          <input
+            id="candidate-email"
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
+        <div className="form-field">
+          <label htmlFor="candidate-password">
+            Mot de passe{mode === "register" ? " (8 caractères min.)" : ""}
+          </label>
+          <input
+            id="candidate-password"
+            type="password"
+            required
+            minLength={mode === "register" ? 8 : 1}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </div>
+        {error && (
+          <p className="error-message" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="button-row">
+          <button className="primary-button" disabled={busy}>
+            {busy
+              ? "Validation…"
+              : mode === "login"
+                ? "Se connecter"
+                : "Créer mon compte"}
+          </button>
+          <button className="secondary-button" type="button" onClick={onCancel}>
+            Retour à la conversation
+          </button>
+        </div>
+      </form>
+
+      <p style={{ marginTop: "1rem", fontSize: "0.9rem" }}>
+        {mode === "login" ? (
+          <>
+            Pas encore de compte ?{" "}
+            <button className="link-button" onClick={() => setMode("register")}>
+              Créer un compte candidat
+            </button>
+          </>
         ) : (
           <>
-            <p className="session-meta">
-              Session valable jusqu’au{" "}
-              {new Date(session.expires_at).toLocaleString("fr-FR")} ·{" "}
-              {remaining ?? session.message_limit} messages restants
-            </p>
+            Déjà un compte ?{" "}
+            <button className="link-button" onClick={() => setMode("login")}>
+              Se connecter
+            </button>
+          </>
+        )}
+      </p>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Authenticated Candidate Workspace (Explicit Consent Claim + Permanent Chats)
+// ---------------------------------------------------------------------------
+
+function AuthenticatedCandidateWorkspace() {
+  const { user, withFreshToken } = useAuth();
+  const [pendingGuest, setPendingGuest] = useState<VisitorSession | null>(null);
+  const [guestMessages, setGuestMessages] = useState<VisitorMessage[]>([]);
+  const [explicitConsent, setExplicitConsent] = useState(false);
+  const [claimBannerDismissed, setClaimBannerDismissed] = useState(false);
+
+  const [conversations, setConversations] = useState<ConversationSummaryOut[]>([]);
+  const [activeConv, setActiveConv] = useState<ConversationDetailOut | null>(null);
+  const [profile, setProfile] = useState<CandidateProfileOut | null>(null);
+  const [academicLevel, setAcademicLevel] = useState("");
+  const [careerGoal, setCareerGoal] = useState("");
+  const [messageText, setMessageText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [statusMessage, setStatusMessage] = useState("");
+  const [error, setError] = useState("");
+
+  const loadWorkspace = useCallback(async () => {
+    try {
+      const [convList, prof] = await Promise.all([
+        withFreshToken((t) => apiListConversations(t)),
+        withFreshToken((t) => apiGetMyProfile(t)),
+      ]);
+      setConversations(convList);
+      setProfile(prof);
+      setAcademicLevel(prof.academic_level ?? "");
+      setCareerGoal(prof.career_goal ?? "");
+      if (convList.length > 0 && !activeConv) {
+        const detail = await withFreshToken((t) =>
+          apiGetConversation(t, convList[0].id),
+        );
+        setActiveConv(detail);
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Erreur de chargement.");
+    }
+  }, [activeConv, withFreshToken]);
+
+  useEffect(() => {
+    loadWorkspace();
+  }, [loadWorkspace]);
+
+  // Check if there is a pending anonymous visitor session to propose associating
+  useEffect(() => {
+    const guest = readPendingVisitorSession();
+    if (!guest) return;
+    getVisitorMessages(guest.session_id, guest.access_token)
+      .then((msgs) => {
+        setPendingGuest(guest);
+        setGuestMessages(msgs);
+      })
+      .catch(() => {
+        // Expired or invalid guest session -> clean up silently
+        sessionStorage.removeItem(VISITOR_STORAGE_KEY);
+      });
+  }, []);
+
+  async function handleClaimGuestSession() {
+    if (!pendingGuest || !explicitConsent) return;
+    setBusy(true);
+    setError("");
+    setStatusMessage("");
+    try {
+      const result = await withFreshToken((t) =>
+        apiClaimVisitorSession(
+          t,
+          pendingGuest.session_id,
+          pendingGuest.access_token,
+          true,
+        ),
+      );
+      sessionStorage.removeItem(VISITOR_STORAGE_KEY);
+      setPendingGuest(null);
+      setGuestMessages([]);
+      setExplicitConsent(false);
+      setActiveConv(result.conversation);
+      setStatusMessage(
+        result.already_claimed
+          ? "Cette conversation était déjà associée à votre compte."
+          : `Conversation associée avec succès (${result.messages_imported} message(s) conservé(s)).`,
+      );
+      const updatedList = await withFreshToken((t) => apiListConversations(t));
+      setConversations(updatedList);
+    } catch (cause) {
+      setError(
+        cause instanceof AuthApiError
+          ? cause.message
+          : "Impossible d’associer la session invitée.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function handleDismissGuestSession() {
+    sessionStorage.removeItem(VISITOR_STORAGE_KEY);
+    setPendingGuest(null);
+    setGuestMessages([]);
+    setExplicitConsent(false);
+    setClaimBannerDismissed(true);
+  }
+
+  async function openConversation(id: number) {
+    setBusy(true);
+    setError("");
+    try {
+      const detail = await withFreshToken((t) => apiGetConversation(t, id));
+      setActiveConv(detail);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Chargement impossible.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleNewConversation() {
+    setBusy(true);
+    setError("");
+    try {
+      const created = await withFreshToken((t) => apiCreateConversation(t));
+      setActiveConv(created);
+      const list = await withFreshToken((t) => apiListConversations(t));
+      setConversations(list);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Création impossible.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSendMessage(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!activeConv || !messageText.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      const msg = await withFreshToken((t) =>
+        apiAddConversationMessage(t, activeConv.id, messageText.trim()),
+      );
+      setActiveConv((prev) =>
+        prev ? { ...prev, messages: [...prev.messages, msg] } : prev,
+      );
+      setMessageText("");
+      const list = await withFreshToken((t) => apiListConversations(t));
+      setConversations(list);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Envoi impossible.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDeleteConversation(id: number) {
+    setBusy(true);
+    setError("");
+    try {
+      await withFreshToken((t) => apiDeleteConversation(t, id));
+      const list = await withFreshToken((t) => apiListConversations(t));
+      setConversations(list);
+      if (activeConv?.id === id) {
+        setActiveConv(
+          list.length > 0
+            ? await withFreshToken((t) => apiGetConversation(t, list[0].id))
+            : null,
+        );
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Suppression impossible.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSaveProfile(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    setStatusMessage("");
+    try {
+      const updated = await withFreshToken((t) =>
+        apiUpdateMyProfile(t, {
+          academic_level: academicLevel.trim() || null,
+          career_goal: careerGoal.trim() || null,
+        }),
+      );
+      setProfile(updated);
+      setStatusMessage("Profil candidat mis à jour.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Mise à jour impossible.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="workspace-grid">
+      {/* Explicit Consent Banner for Pending Visitor Session */}
+      {pendingGuest && !claimBannerDismissed && (
+        <section className="panel claim-banner-card" role="region" aria-label="Association de conversation invitée">
+          <p className="eyebrow">Conversation invitée détectée</p>
+          <h2>Conserver votre conversation précédente ?</h2>
+          <p>
+            Vous avez commencé une session temporaire en tant que visiteur (
+            <strong>{guestMessages.length} message(s)</strong>). Après
+            vérification que cette session vous appartient, vous pouvez
+            l’associer définitivement à votre profil candidat ({user?.email}).
+          </p>
+          <label className="consent-checkbox">
+            <input
+              type="checkbox"
+              checked={explicitConsent}
+              onChange={(e) => setExplicitConsent(e.target.checked)}
+            />
+            <span>
+              J’accepte explicitement d’associer cette conversation invitée à mon
+              compte candidat.
+            </span>
+          </label>
+          <div className="button-row" style={{ marginTop: "0.75rem" }}>
+            <button
+              className="primary-button"
+              disabled={busy || !explicitConsent}
+              onClick={handleClaimGuestSession}
+            >
+              {busy ? "Association…" : "Associer à mon compte"}
+            </button>
+            <button
+              className="secondary-button"
+              type="button"
+              disabled={busy}
+              onClick={handleDismissGuestSession}
+            >
+              Ne pas associer
+            </button>
+          </div>
+        </section>
+      )}
+
+      {statusMessage && <p className="success-message">{statusMessage}</p>}
+      {error && (
+        <p className="error-message" role="alert">
+          {error}
+        </p>
+      )}
+
+      {/* Permanent Conversations Section */}
+      <section className="panel">
+        <div className="top-bar">
+          <div>
+            <p className="eyebrow">Mes conversations</p>
+            <h1>Espace candidat — {user?.full_name}</h1>
+          </div>
+          <button
+            className="primary-button"
+            type="button"
+            disabled={busy}
+            onClick={handleNewConversation}
+          >
+            + Nouvelle conversation
+          </button>
+        </div>
+
+        <div className="conversation-tabs">
+          {conversations.length === 0 ? (
+            <p>Aucune conversation enregistrée pour le moment.</p>
+          ) : (
+            conversations.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                className={
+                  activeConv?.id === c.id ? "tab-button active" : "tab-button"
+                }
+                onClick={() => openConversation(c.id)}
+              >
+                {c.title || `Conversation #${c.id}`} ({c.message_count})
+              </button>
+            ))
+          )}
+        </div>
+
+        {activeConv && (
+          <div style={{ marginTop: "1rem" }}>
+            <div className="top-bar">
+              <span className="session-meta">
+                {activeConv.title || `Conversation #${activeConv.id}`}
+                {activeConv.visitor_session_id ? " · Issue d’une session invitée" : ""}
+              </span>
+              <button
+                type="button"
+                className="link-button"
+                disabled={busy}
+                onClick={() => handleDeleteConversation(activeConv.id)}
+              >
+                Supprimer
+              </button>
+            </div>
+
             <div className="message-list" aria-live="polite">
-              {messages.length === 0 ? (
-                <p>Aucun message enregistré.</p>
+              {activeConv.messages.length === 0 ? (
+                <p>Aucun message dans cette conversation.</p>
               ) : (
-                messages.map((message) => (
-                  <article className="message" key={message.id}>
-                    <strong>{message.role === "user" ? "Vous" : "Assistant"}</strong>
-                    <p>{message.content}</p>
+                activeConv.messages.map((m) => (
+                  <article className="message" key={m.id}>
+                    <strong>{m.role === "user" ? "Vous" : "Assistant"}</strong>
+                    <p>{m.content}</p>
                   </article>
                 ))
               )}
             </div>
-            <form className="message-form" onSubmit={sendMessage}>
-              <label htmlFor="visitor-message">Votre message</label>
+
+            <form className="message-form" onSubmit={handleSendMessage}>
+              <label htmlFor="candidate-message">Nouveau message</label>
               <textarea
-                id="visitor-message"
+                id="candidate-message"
                 maxLength={4000}
-                value={content}
-                onChange={(event) => setContent(event.target.value)}
+                value={messageText}
+                onChange={(e) => setMessageText(e.target.value)}
                 required
               />
               <div className="button-row">
-                <button className="primary-button" disabled={busy || !content.trim()}>
-                  {busy ? "Envoi…" : "Enregistrer"}
-                </button>
                 <button
-                  className="secondary-button"
-                  type="button"
-                  disabled={busy}
-                  onClick={endSession}
+                  className="primary-button"
+                  disabled={busy || !messageText.trim()}
                 >
-                  Terminer et supprimer la session
+                  {busy ? "Envoi…" : "Envoyer"}
                 </button>
               </div>
             </form>
-          </>
+          </div>
         )}
-        {error && <p className="error-message" role="alert">{error}</p>}
       </section>
+
+      {/* Candidate Profile Section */}
+      {profile && (
+        <section className="panel">
+          <p className="eyebrow">Profil d’orientation</p>
+          <h2>Mes informations</h2>
+          <form className="auth-form" onSubmit={handleSaveProfile}>
+            <div className="form-field">
+              <label htmlFor="academic-level">Niveau d’études</label>
+              <input
+                id="academic-level"
+                type="text"
+                placeholder="ex: Terminale Mathématiques, Licence 3..."
+                value={academicLevel}
+                onChange={(e) => setAcademicLevel(e.target.value)}
+              />
+            </div>
+            <div className="form-field">
+              <label htmlFor="career-goal">Objectif professionnel</label>
+              <input
+                id="career-goal"
+                type="text"
+                placeholder="ex: Ingénieur en IA, Management..."
+                value={careerGoal}
+                onChange={(e) => setCareerGoal(e.target.value)}
+              />
+            </div>
+            <div className="button-row">
+              <button className="secondary-button" disabled={busy}>
+                Enregistrer le profil
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Main /candidate Page
+// ---------------------------------------------------------------------------
+
+export default function CandidatePage() {
+  const { user, logout, isLoading } = useAuth();
+  const [authView, setAuthView] = useState<"login" | "register" | null>(null);
+
+  if (isLoading) {
+    return (
+      <main className="page-shell">
+        <p>Chargement…</p>
+      </main>
+    );
+  }
+
+  return (
+    <main className="page-shell">
+      <div className="top-bar">
+        <Link href="/" className="back-link">
+          ← Accueil
+        </Link>
+        {user ? (
+          <span className="user-badge">
+            {user.full_name} ({user.role}){" "}
+            <button className="link-button" onClick={() => logout()}>
+              Se déconnecter
+            </button>
+          </span>
+        ) : (
+          <div className="button-row">
+            <button
+              className="link-button"
+              onClick={() => setAuthView("login")}
+            >
+              Se connecter
+            </button>
+            <button
+              className="link-button"
+              onClick={() => setAuthView("register")}
+            >
+              Créer un compte
+            </button>
+          </div>
+        )}
+      </div>
+
+      {user ? (
+        user.canonical_role === "candidat" ? (
+          <AuthenticatedCandidateWorkspace />
+        ) : (
+          <section className="panel">
+            <p className="eyebrow">Rôle responsable</p>
+            <h1>Vous êtes connecté en tant que responsable</h1>
+            <p>
+              L’espace candidat est dédié aux candidats. Accédez à votre portail
+              dédié ou déconnectez-vous pour tester un compte candidat.
+            </p>
+            <div className="button-row">
+              <Link href="/responsible" className="primary-button">
+                Aller à l’espace responsable
+              </Link>
+              <button className="secondary-button" onClick={() => logout()}>
+                Se déconnecter
+              </button>
+            </div>
+          </section>
+        )
+      ) : authView ? (
+        <CandidateAuthPanel
+          initialMode={authView}
+          onCancel={() => setAuthView(null)}
+          onSuccess={() => setAuthView(null)}
+        />
+      ) : (
+        <VisitorChatPanel onRequestAuth={(mode) => setAuthView(mode)} />
+      )}
     </main>
   );
 }

@@ -31,7 +31,7 @@ from app.models.documents import (
     DocumentSyncJob,
     DocumentVersion,
 )
-from app.models.identity import AppUser, Role
+from app.models.identity import AppUser, AuthRefreshToken, Role
 from app.models.visitor import VisitorMessage, VisitorSession
 
 __all__ = [
@@ -40,6 +40,7 @@ __all__ = [
     "AppUser",
     "Appointment",
     "AppointmentSlot",
+    "AuthRefreshToken",
     "Base",
     "CandidateProfile",
     "Conversation",
