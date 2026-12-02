@@ -17,7 +17,6 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
 
-
 class VisitorSession(Base):
     __tablename__ = "visitor_session"
     __table_args__ = (

@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore", populate_by_name=True)
 
     db_host: str = "localhost"
-    db_port: int = 5432
+    db_port: int = 5433
     app_env: str = "development"
     app_db_name: str
     app_db_user: str
