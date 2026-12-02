@@ -108,6 +108,9 @@ p {
 .primary-button {
   background: var(--accent);
   color: white;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
 }
 
 .secondary-button {
@@ -165,4 +168,120 @@ button:disabled {
 
 .error-message {
   color: #a32626;
+}
+
+.top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.user-badge {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.9rem;
+  text-decoration: underline;
+}
+
+.auth-form {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.25rem;
+  max-width: 440px;
+}
+
+.form-field {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.form-field label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.form-field input {
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  font: inherit;
+}
+
+.claim-banner,
+.claim-banner-card {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.75rem;
+  background: #eaf1fb;
+}
+
+.claim-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.claim-banner p {
+  margin: 0;
+  color: var(--ink);
+  flex: 1 1 260px;
+}
+
+.consent-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.success-message {
+  color: #1f6b2a;
+  font-weight: 600;
+}
+
+.workspace-grid {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.conversation-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.tab-button {
+  padding: 0.5rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: white;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.tab-button.active {
+  border-color: var(--accent);
+  background: #eaf1fb;
+  color: var(--accent);
+  font-weight: 600;
 }

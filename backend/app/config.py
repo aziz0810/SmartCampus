@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     visitor_session_max_messages: int = Field(default=100, gt=0)
     visitor_memory_max_messages: int = Field(default=20, gt=0, le=100)
     visitor_message_max_length: int = Field(default=4000, gt=0, le=20000)
+    jwt_secret_key: SecretStr | None = None
+    jwt_access_token_ttl_minutes: int = Field(default=30, gt=0, le=1440)
+    refresh_token_ttl_days: int = Field(default=7, gt=0, le=90)
     llm_provider: Literal["ollama"] = "ollama"
     # Development default from SA-33; SA-34 owns final model selection.
     llm_model: str = Field(default="qwen3:8b", min_length=1, max_length=120)
@@ -46,15 +49,15 @@ class Settings(BaseSettings):
     llm_warmup_on_startup: bool = False
     log_llm_content: bool = False
 
-    @field_validator("api_access_token", "llm_api_key", mode="before")
+    @field_validator("api_access_token", "llm_api_key", "jwt_secret_key", mode="before")
     @classmethod
     def normalize_optional_secrets(cls, value: object, info: ValidationInfo) -> object:
         if value is None or (isinstance(value, str) and not value.strip()):
             return None
-        if info.field_name == "api_access_token":
+        if info.field_name in {"api_access_token", "jwt_secret_key"}:
             secret = value.get_secret_value() if isinstance(value, SecretStr) else str(value)
             if len(secret) < 32:
-                raise ValueError("API_ACCESS_TOKEN must contain at least 32 characters.")
+                raise ValueError(f"{info.field_name.upper()} must contain at least 32 characters.")
         return value
 
     @model_validator(mode="after")
@@ -64,7 +67,15 @@ class Settings(BaseSettings):
         if self.app_env.lower() in {"production", "prod"}:
             if self.api_access_token is None:
                 raise ValueError("API_ACCESS_TOKEN must be configured outside local development.")
+            if self.jwt_secret_key is None:
+                raise ValueError("JWT_SECRET_KEY must be configured outside local development.")
         return self
+
+    @property
+    def effective_jwt_secret(self) -> str:
+        if self.jwt_secret_key is not None:
+            return self.jwt_secret_key.get_secret_value()
+        return "smartcampus-dev-only-jwt-secret-change-in-production"
 
     @property
     def database_url(self) -> URL:
