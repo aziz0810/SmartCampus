@@ -1,7 +1,7 @@
 # SmartCampus LLM comparison
 
-This benchmark compares local Ollama models on the existing 60-question SA-32
-dataset of synthetic orientation-assistant tasks. Catalog excerpts come from
+This benchmark compares local Ollama models on synthetic orientation-assistant
+datasets: the 60-question SA-32 set and the balanced 84-question SA-34 dialect set. Catalog excerpts come from
 `backend/seed/iit_scraped_catalog.json`; the scrape is unverified, and excerpts
 are explicitly labeled as synthetic benchmark context rather than confirmed
 official guidance. Tunisian Arabic and Arabizi rows require native review.
@@ -27,19 +27,27 @@ it; Ollama must be reachable at `OLLAMA_BASE_URL` (default
 
 ## Run
 
-From the repository root:
+From the repository root, run the corrected SA-34 validation for the selected
+backend model, Qwen3 8B, on the balanced dialect dataset:
 
 ```powershell
-python -m eval.llm_comparison.run --models models_sa34.yaml --dataset dataset/s
+python -m eval.llm_comparison.run --models models_sa34.yaml --dataset dataset/sa34_dialect_balanced.jsonl --results-dir eval/llm_comparison/results/sa34
+```
 
 The path resolver accepts paths relative to the repository root or this
-directory. Remove `--limit-prompts 3 --model phi3` to run the selected dataset
-on all enabled models. Defaults are two sequential repeats, temperature 0,
+directory. The command above runs Qwen3 8B on every prompt. SA-34 records
+single-model behavior and does not compare or route between models. For a
+three-prompt smoke run, add `--limit-prompts 3 --model qwen3-8b`.
+Defaults are two sequential repeats, temperature 0,
 seed 42 where supported, 512 max output tokens, and a 120-second timeout. Each
 local model receives one recorded warm-up excluded from summary metrics. The
-runner never downloads models and never logs API keys.
+runner never downloads models and never logs API keys. The SA-34 set contains
+five prompts per language style for T2, T4, and T5; all dialect prompts remain
+flagged for native-speaker review.
 
-`--max-tokens` and `--timeout` can override output size and per-call timeout.
+`--max-tokens` and `--timeout` can override output size and the strict
+wall-clock per-call timeout. T2 prompts specify the expected JSON value types,
+and the scorer accepts JSON objects wrapped in a Markdown JSON code fence.
 Set `$env:RESULTS_DIR` to a path outside OneDrive when desired; it is used as
 the default output location. Raw JSONL appends flush each record and retry
 briefly on Windows `PermissionError`. Models run one at a time and are unloaded

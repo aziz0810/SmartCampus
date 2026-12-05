@@ -9,10 +9,9 @@ class LLMError(Exception):
 
 
 class LLMUnavailableError(LLMError):
-    def __init__(self, *, retryable: bool = False, fallback_allowed: bool = True) -> None:
+    def __init__(self, *, retryable: bool = False) -> None:
         super().__init__("LLM provider unavailable")
         self.retryable = retryable
-        self.fallback_allowed = fallback_allowed
 
 
 class LLMTimeoutError(LLMError):

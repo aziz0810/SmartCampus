@@ -50,8 +50,7 @@ def _service(provider, **overrides):
     options = {
         "provider": provider,
         "system_prompt": "trusted system prompt",
-        "primary_model": "qwen3:8b",
-        "fallback_model": "aya",
+        "model": "qwen3:8b",
         "temperature": 0.2,
         "max_output_tokens": 512,
         "keep_alive": "10m",
@@ -84,36 +83,32 @@ def test_messages_keep_system_first_history_order_and_unmodified_unicode():
 
 
 @async_test
-async def test_primary_retries_one_server_failure_then_falls_back_and_strips_thinking():
+async def test_selected_model_retries_one_server_failure_and_strips_thinking():
     provider = FakeProvider({
         "qwen3:8b": [
             LLMUnavailableError(retryable=True),
-            LLMUnavailableError(retryable=True),
+            ProviderReply("<think>hidden reasoning</think>Réponse utile", TokenUsage(9, 4)),
         ],
-        "aya": [ProviderReply("<think>hidden reasoning</think>Réponse utile", TokenUsage(9, 4))],
     })
     service = _service(provider)
     messages = service.build_messages(message="Q?", history=[], language_hint=None)
 
     result = await service.chat(messages=messages, client_key="test-client")
 
-    assert result.model == "aya"
+    assert result.model == "qwen3:8b"
     assert result.text == "Réponse utile"
     assert result.usage == TokenUsage(9, 4)
-    assert [call["model"] for call in provider.calls] == ["qwen3:8b", "qwen3:8b", "aya"]
+    assert [call["model"] for call in provider.calls] == ["qwen3:8b", "qwen3:8b"]
 
 
 @async_test
-async def test_missing_primary_falls_back_without_retry_but_timeout_does_not():
-    provider = FakeProvider({
-        "qwen3:8b": [LLMUnavailableError()],
-        "aya": [ProviderReply("fallback", TokenUsage())],
-    })
-    result = await _service(provider).chat(
-        messages=[{"role": "user", "content": "Q?"}], client_key="client"
-    )
-    assert result.model == "aya"
-    assert [call["model"] for call in provider.calls] == ["qwen3:8b", "aya"]
+async def test_missing_selected_model_and_timeout_do_not_switch_models():
+    provider = FakeProvider({"qwen3:8b": [LLMUnavailableError()]})
+    with pytest.raises(LLMUnavailableError):
+        await _service(provider).chat(
+            messages=[{"role": "user", "content": "Q?"}], client_key="client"
+        )
+    assert [call["model"] for call in provider.calls] == ["qwen3:8b"]
 
     timeout_provider = FakeProvider({"qwen3:8b": [LLMTimeoutError()]})
     with pytest.raises(LLMTimeoutError):
@@ -124,8 +119,8 @@ async def test_missing_primary_falls_back_without_retry_but_timeout_does_not():
 
 
 @async_test
-async def test_four_x_or_bad_response_does_not_trigger_fallback():
-    provider = FakeProvider({"qwen3:8b": [LLMUnavailableError(fallback_allowed=False)]})
+async def test_non_retryable_unavailable_or_bad_response_does_not_retry():
+    provider = FakeProvider({"qwen3:8b": [LLMUnavailableError()]})
     with pytest.raises(LLMUnavailableError):
         await _service(provider).chat(
             messages=[{"role": "user", "content": "Q?"}], client_key="client"

@@ -20,9 +20,9 @@ def test_configured_local_ollama_model_answers_when_opted_in():
     except (httpx.HTTPError, ValueError):
         pytest.skip("Local Ollama is not reachable.")
 
-    model = next((candidate for candidate in (settings.llm_model, settings.llm_fallback_model) if candidate in installed), None)
-    if model is None:
-        pytest.skip("Neither configured model is installed in local Ollama.")
+    model = settings.llm_model
+    if model not in installed:
+        pytest.skip("The configured Qwen model is not installed in local Ollama.")
 
     async def run() -> None:
         provider = OllamaChatProvider(

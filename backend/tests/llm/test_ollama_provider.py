@@ -92,7 +92,7 @@ async def test_missing_model_is_unavailable_without_leaking_upstream_body():
 
 
 @async_test
-async def test_missing_chat_model_allows_failover_and_server_errors_are_retryable():
+async def test_missing_chat_model_is_unavailable_and_server_errors_are_retryable():
     async def missing_model(request: httpx.Request) -> httpx.Response:
         return httpx.Response(404, json={"error": "model 'qwen3:8b' not found"})
 
@@ -109,7 +109,7 @@ async def test_missing_chat_model_allows_failover_and_server_errors_are_retryabl
             )
     finally:
         await client.aclose()
-    assert missing.value.fallback_allowed is True
+    assert missing.value.retryable is False
 
     server = httpx.AsyncClient(transport=httpx.MockTransport(
         lambda request: httpx.Response(500, json={"error": "private backend details"})

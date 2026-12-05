@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from typing import Any
@@ -14,13 +15,23 @@ class ModelUnavailable(RuntimeError):
 
 
 class OllamaProvider(Provider):
-    def __init__(self, base_url: str, timeout_seconds: float = 120, client: httpx.Client | None = None):
+    def __init__(
+        self,
+        base_url: str,
+        timeout_seconds: float = 120,
+        client: httpx.Client | None = None,
+        async_transport: httpx.AsyncBaseTransport | None = None,
+    ):
         self.base_url = base_url.rstrip("/")
+        self.timeout_seconds = timeout_seconds
+        if timeout_seconds <= 0:
+            raise ValueError("timeout_seconds must be positive")
         self.client = client or httpx.Client(
             timeout=httpx.Timeout(timeout_seconds),
             trust_env=False,
         )
         self._owns_client = client is None
+        self.async_transport = async_transport
 
     def close(self) -> None:
         if self._owns_client:
@@ -83,34 +94,58 @@ class OllamaProvider(Provider):
             request_body["think"] = params["think"]
 
         started = time.perf_counter()
+        return asyncio.run(self._chat_with_deadline(request_body, started))
+
+    async def _chat_with_deadline(self, request_body: dict[str, Any], started: float) -> ProviderResult:
         first_token_at: float | None = None
         chunks: list[str] = []
         thinking_chunks: list[str] = []
         final: dict[str, Any] = {}
         try:
-            with self.client.stream("POST", f"{self.base_url}/api/chat", json=request_body) as response:
-                response.raise_for_status()
-                for line in response.iter_lines():
-                    if not line:
-                        continue
-                    try:
-                        event = json.loads(line)
-                    except json.JSONDecodeError as exc:
-                        return ProviderResult(error={"type": "invalid_stream_json", "message": str(exc)})
-                    if event.get("error"):
-                        return ProviderResult(error={"type": "ollama_error", "message": str(event["error"])})
-                    content = event.get("message", {}).get("content", "")
-                    thinking = event.get("message", {}).get("thinking", "")
-                    if thinking:
-                        thinking_chunks.append(thinking)
-                    if content:
-                        if first_token_at is None:
-                            first_token_at = time.perf_counter()
-                        chunks.append(content)
-                    if event.get("done"):
-                        final = event
+            async with asyncio.timeout(self.timeout_seconds):
+                async with httpx.AsyncClient(
+                    timeout=None,
+                    trust_env=False,
+                    transport=self.async_transport,
+                ) as client:
+                    async with client.stream("POST", f"{self.base_url}/api/chat", json=request_body) as response:
+                        response.raise_for_status()
+                        async for line in response.aiter_lines():
+                            if not line:
+                                continue
+                            try:
+                                event = json.loads(line)
+                            except json.JSONDecodeError as exc:
+                                return ProviderResult(error={"type": "invalid_stream_json", "message": str(exc)})
+                            if event.get("error"):
+                                return ProviderResult(error={"type": "ollama_error", "message": str(event["error"])})
+                            message = event.get("message", {})
+                            content = message.get("content", "") if isinstance(message, dict) else ""
+                            thinking = message.get("thinking", "") if isinstance(message, dict) else ""
+                            if thinking:
+                                thinking_chunks.append(thinking)
+                            if content:
+                                if first_token_at is None:
+                                    first_token_at = time.perf_counter()
+                                chunks.append(content)
+                            if event.get("done"):
+                                final = event
+        except TimeoutError:
+            return ProviderResult(
+                text="".join(chunks),
+                thinking="".join(thinking_chunks),
+                timings={"wall_latency_s": time.perf_counter() - started,
+                         "ttft_s": first_token_at - started if first_token_at else None},
+                error={"type": "timeout", "message": "Request exceeded the wall-clock timeout"},
+            )
         except httpx.TimeoutException as exc:
-            return ProviderResult(error={"type": "timeout", "message": type(exc).__name__})
+            return ProviderResult(
+                text="".join(chunks),
+                thinking="".join(thinking_chunks),
+                timings={"wall_latency_s": time.perf_counter() - started,
+                         "ttft_s": first_token_at - started if first_token_at else None},
+                error={"type": "timeout", "message": type(exc).__name__},
+            )
         except httpx.HTTPStatusError as exc:
             return ProviderResult(
                 error={"type": "http_error", "status_code": exc.response.status_code, "message": "Ollama returned an HTTP error"}

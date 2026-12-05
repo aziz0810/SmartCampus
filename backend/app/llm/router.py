@@ -223,11 +223,9 @@ async def health_llm(
     service: Annotated[ChatService, Depends(get_chat_service)],
 ) -> dict[str, str]:
     try:
-        availability = await service.provider.available_models(list(service.model_chain))
+        availability = await service.provider.available_models([service.model])
     except (LLMBadResponseError, LLMTimeoutError, LLMUnavailableError):
         raise ChatAPIError(503, "llm_unavailable", "The language model service is unavailable.") from None
-    if not availability.get(service.primary_model, False):
-        if not (service.fallback_model and availability.get(service.fallback_model, False)):
-            raise ChatAPIError(503, "llm_unavailable", "No configured language model is available.")
-        return {"status": "ok", "model": service.fallback_model}
-    return {"status": "ok", "model": service.primary_model}
+    if not availability.get(service.model, False):
+        raise ChatAPIError(503, "llm_unavailable", "The configured language model is unavailable.")
+    return {"status": "ok", "model": service.model}
