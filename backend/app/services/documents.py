@@ -9,7 +9,8 @@ Access rules (API design, doc 3):
 Life cycle: draft -> published -> withdrawn, or draft -> withdrawn.
 Withdrawn is final: the document keeps its files and history but cannot be
 edited, published again or receive files. Every change is logged in
-``document_event`` for change detection and indexing (SA-48/49).
+``document_event`` and, when the search is affected, queued in
+``document_sync_job`` (SA-48, see ``document_changes``).
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ from app.models.catalog import Formation, Institution
 from app.models.documents import Document, DocumentEvent, DocumentVersion
 from app.models.identity import AppUser
 from app.schemas.documents import DocumentUpdate
+from app.services.document_changes import record_change
 from app.services.document_files import StoredFile, store_document_file
 from app.storage import FileStorage, StoredObjectNotFound
 
@@ -115,14 +117,9 @@ def _event(
     details: dict[str, Any] | None = None,
     version_id: int | None = None,
 ) -> None:
-    db.add(
-        DocumentEvent(
-            document_id=document.id,
-            version_id=version_id,
-            event_type=event_type,
-            actor_id=actor.id,
-            details=details,
-        )
+    # SA-48: the event, plus a sync job when the search is affected.
+    record_change(
+        db, document, event_type, actor_id=actor.id, details=details, version_id=version_id
     )
 
 

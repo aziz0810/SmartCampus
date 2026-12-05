@@ -8,7 +8,8 @@ The file goes to the storage (SeaweedFS), its information to
 3. compute the SHA-256 checksum while reading;
 4. same checksum as the current version: nothing new, return it as unchanged;
 5. save the file under a key built by us: documents/<id>/v<n>/<sha256>.<ext>;
-6. add the version, make it the only current one, log a ``version_added`` event;
+6. add the version, make it the only current one, log a ``version_added`` event
+   (and a ``reindex`` sync job if the document is published, SA-48);
 7. if the database step fails, delete the file again so no orphan is left.
 
 The HTTP route (SA-41) maps the errors below to their status codes.
@@ -26,7 +27,8 @@ from typing import BinaryIO
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from app.models.documents import Document, DocumentEvent, DocumentVersion
+from app.models.documents import Document, DocumentVersion
+from app.services.document_changes import record_change
 from app.storage import FileStorage, get_storage
 
 PDF_MIME = "application/pdf"
@@ -214,20 +216,19 @@ def store_document_file(
         )
         db.add(version)
         db.flush()
-        db.add(
-            DocumentEvent(
-                document_id=document_id,
-                version_id=version.id,
-                event_type="version_added",
-                actor_id=uploaded_by_id,
-                details={
-                    "version_number": version_number,
-                    "checksum_sha256": checksum,
-                    "size_bytes": size,
-                    "mime_type": mime_type,
-                    "previous_version_id": current.id if current is not None else None,
-                },
-            )
+        record_change(
+            db,
+            document,
+            "version_added",
+            actor_id=uploaded_by_id,
+            version_id=version.id,
+            details={
+                "version_number": version_number,
+                "checksum_sha256": checksum,
+                "size_bytes": size,
+                "mime_type": mime_type,
+                "previous_version_id": current.id if current is not None else None,
+            },
         )
         db.commit()
     except BaseException:
