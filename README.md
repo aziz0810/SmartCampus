@@ -53,6 +53,24 @@ Le backend lit la connexion PostgreSQL dans `.env`. Pour le lancement natif, `DB
 
 Les valeurs `VISITOR_SESSION_TTL_HOURS`, `VISITOR_SESSION_MAX_MESSAGES`, `VISITOR_MEMORY_MAX_MESSAGES` et `VISITOR_MESSAGE_MAX_LENGTH` règlent les limites des sessions anonymes.
 
+### Visualiser la base (pgAdmin)
+
+`make pgadmin` (ou `docker compose --profile tools up -d pgadmin`) démarre
+pgAdmin sur http://localhost:5050, accessible depuis ce PC uniquement. Chacun
+voit **sa propre base locale** : au démarrage, la connexion « SmartCampus
+(local) » est générée à partir de `APP_DB_NAME`, `APP_DB_USER` et
+`APP_DB_PASSWORD` de **son** `.env` (dans le conteneur seulement, rien n’est
+versionné), donc aucun mot de passe à saisir.
+
+Les tables sont dans *Databases → base → Schemas → public → Tables* ; clic
+droit sur la base → *ERD For Database* affiche le diagramme des relations.
+pgAdmin ne démarre jamais avec l’application ; l’arrêter avec
+`docker compose --profile tools stop pgadmin`. Après un changement de ces
+variables dans `.env`, supprimer seulement le volume de pgAdmin
+(`docker compose --profile tools rm -sf pgadmin` puis
+`docker volume rm smartcampus_smartcampus_pgadmin`) et relancer `make pgadmin` ;
+la base n’est pas touchée.
+
 ## Catalogue public de l’IIT
 
 Définir `SCRAPER_CONTACT_EMAIL` dans `.env` avec l’adresse de contact du projet.

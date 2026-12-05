@@ -1,4 +1,4 @@
-.PHONY: db up down logs migrate test reset-db
+.PHONY: db up down logs migrate test reset-db pgadmin
 
 db:
 	docker compose up -d db
@@ -21,3 +21,6 @@ test:
 reset-db:
 	docker compose down -v
 	docker compose up -d db
+
+pgadmin:
+	docker compose --profile tools up -d pgadmin
