@@ -54,7 +54,8 @@ def test_parse_elementor_index_only_recognizes_allowlisted_links():
         **{**SOURCE.__dict__, "url": page.url, "content": (FIXTURES / "elementor_index.html").read_text(encoding="utf-8")}
     )
     result = parse_index(page, document, {entry.url for entry in SEED_PAGES})
-    assert "allowlisted formation links" in result.coverage["found"]
+    # Label renamed in the webscraper update (PR #6); filtering is still allowlist-only.
+    assert "discovered same-site links" in result.coverage["found"]
     assert "https://iit.tn/reseaux-et-cybersecurite/" in result.coverage["notes"][0]
     assert "external.example" not in str(result.coverage)
 
