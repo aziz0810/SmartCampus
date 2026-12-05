@@ -124,6 +124,34 @@ alembic upgrade head
 
 Les migrations doivent être relues avant application sur une base partagée.
 
+## API catalogue (SA-20/SA-21)
+
+Lecture publique (visiteur, candidat, responsable), listes paginées avec `page`
+et `size` (1 à 100) :
+
+| Route | Contenu |
+|---|---|
+| `GET /api/v1/institutions` | Établissements (IIT, ISB) |
+| `GET /api/v1/formations?institution=&kind=&q=` | Formations, filtrables et recherchables |
+| `GET /api/v1/formations/{id}` | Détail, spécialités, prérequis |
+| `GET /api/v1/formations/{id}/tuition-fees?academic_year=` | Frais de scolarité |
+| `GET /api/v1/formations/{id}/admission-conditions?entry_year=&route=` | Conditions d’admission et diplômes acceptés |
+| `GET /api/v1/programs?institution=&formation_id=&specialty_id=&academic_year=` | Programmes par année |
+| `GET /api/v1/programs/{id}` | Détail avec matières par semestre |
+
+`POST`/`PATCH` sur `/api/v1/formations` et `/api/v1/programs` sont réservés aux
+responsables ayant la permission `academique` ou `administration` **sur
+l’établissement concerné** (403 sinon, 409 en cas de doublon). Les lignes
+`is_demo: true` sont fictives et ne doivent pas être présentées comme
+officielles.
+
+## Chat visiteur avec mémoire (SA-37)
+
+`POST /api/visitor-sessions/{id}/chat` (jeton de session) enregistre le message
+du visiteur, envoie au LLM les derniers messages de la mémoire temporaire comme
+historique, puis enregistre la réponse. Si le modèle est indisponible, le
+message du visiteur reste enregistré (503) et peut être renvoyé.
+
 ## Intégration continue (GitHub Actions)
 
 Le workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) s’exécute à
