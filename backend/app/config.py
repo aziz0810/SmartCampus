@@ -47,6 +47,12 @@ class Settings(BaseSettings):
     llm_rate_limit_per_minute: int = Field(default=0, ge=0, le=10000)
     llm_warmup_on_startup: bool = False
     log_llm_content: bool = False
+    # SA-45 document chunking and Ollama embeddings.
+    embedding_model: str = Field(default="bge-m3", min_length=1, max_length=120)
+    embedding_dimension: int = Field(default=1024, gt=0, le=16000)
+    embedding_batch_size: int = Field(default=32, gt=0, le=512)
+    chunk_size: int = Field(default=1200, gt=0, le=100000)
+    chunk_overlap: int = Field(default=200, ge=0, le=99999)
     agent_max_tool_calls_per_turn: int = Field(default=3, ge=1, le=10)
     agent_tool_calls_per_minute: int = Field(default=20, ge=1, le=1000)
     agent_identical_tool_calls_per_minute: int = Field(default=3, ge=1, le=50)
@@ -79,6 +85,12 @@ class Settings(BaseSettings):
             if len(secret) < 32:
                 raise ValueError(f"{info.field_name.upper()} must contain at least 32 characters.")
         return value
+
+    @model_validator(mode="after")
+    def chunk_overlap_is_smaller_than_size(self) -> "Settings":
+        if self.chunk_overlap >= self.chunk_size:
+            raise ValueError("CHUNK_OVERLAP must be smaller than CHUNK_SIZE.")
+        return self
 
     @model_validator(mode="after")
     def content_logs_only_in_local_environments(self) -> "Settings":
