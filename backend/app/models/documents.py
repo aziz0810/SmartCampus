@@ -122,6 +122,40 @@ class DocumentVersion(TimestampMixin, Base):
     extracted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class DocumentSection(Base):
+    """SA-44: the text of one document version, in reading order.
+
+    PDF: one section per page, or per bookmark title when the PDF has an
+    outline (``page_number`` = page where the section starts). DOCX: one
+    section per Word heading; DOCX has no fixed pages, so ``page_number`` is
+    empty. Passages for search (SA-45/46) are cut from these sections.
+    Re-running the extraction replaces all sections of the version.
+    """
+
+    __tablename__ = "document_section"
+    __table_args__ = (
+        UniqueConstraint("version_id", "position", name="uq_document_section_version_position"),
+        CheckConstraint("position > 0", name="position_positive"),
+        CheckConstraint("page_number IS NULL OR page_number > 0", name="page_number_positive"),
+        CheckConstraint(
+            "heading_level IS NULL OR (heading_level BETWEEN 1 AND 9)", name="heading_level_range"
+        ),
+        CheckConstraint(
+            "(heading IS NULL) = (heading_level IS NULL)", name="heading_has_level"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    version_id: Mapped[int] = mapped_column(
+        ForeignKey("document_version.id", ondelete="CASCADE")
+    )
+    position: Mapped[int] = mapped_column(SmallInteger)
+    page_number: Mapped[int | None] = mapped_column(SmallInteger)
+    heading: Mapped[str | None] = mapped_column(Text)
+    heading_level: Mapped[int | None] = mapped_column(SmallInteger)
+    text: Mapped[str] = mapped_column(Text)
+
+
 class DocumentEvent(Base):
     """Append-only history of what happened to a document (SA-48)."""
 
