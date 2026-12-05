@@ -53,6 +53,24 @@ Le backend lit la connexion PostgreSQL dans `.env`. Pour le lancement natif, `DB
 
 Les valeurs `VISITOR_SESSION_TTL_HOURS`, `VISITOR_SESSION_MAX_MESSAGES`, `VISITOR_MEMORY_MAX_MESSAGES` et `VISITOR_MESSAGE_MAX_LENGTH` règlent les limites des sessions anonymes.
 
+### Visualiser la base (pgAdmin)
+
+`make pgadmin` (ou `docker compose --profile tools up -d pgadmin`) démarre
+pgAdmin sur http://localhost:5050, accessible depuis ce PC uniquement. Chacun
+voit **sa propre base locale** : au démarrage, la connexion « SmartCampus
+(local) » est générée à partir de `APP_DB_NAME`, `APP_DB_USER` et
+`APP_DB_PASSWORD` de **son** `.env` (dans le conteneur seulement, rien n’est
+versionné), donc aucun mot de passe à saisir.
+
+Les tables sont dans *Databases → base → Schemas → public → Tables* ; clic
+droit sur la base → *ERD For Database* affiche le diagramme des relations.
+pgAdmin ne démarre jamais avec l’application ; l’arrêter avec
+`docker compose --profile tools stop pgadmin`. Après un changement de ces
+variables dans `.env`, supprimer seulement le volume de pgAdmin
+(`docker compose --profile tools rm -sf pgadmin` puis
+`docker volume rm smartcampus_smartcampus_pgadmin`) et relancer `make pgadmin` ;
+la base n’est pas touchée.
+
 ## Catalogue public de l’IIT
 
 Définir `SCRAPER_CONTACT_EMAIL` dans `.env` avec l’adresse de contact du projet.
@@ -124,3 +142,77 @@ alembic upgrade head
 
 Les migrations doivent être relues avant application sur une base partagée.
 
+## API catalogue (SA-20/SA-21)
+
+Lecture publique (visiteur, candidat, responsable), listes paginées avec `page`
+et `size` (1 à 100) :
+
+| Route | Contenu |
+|---|---|
+| `GET /api/v1/institutions` | Établissements (IIT, ISB) |
+| `GET /api/v1/formations?institution=&kind=&q=` | Formations, filtrables et recherchables |
+| `GET /api/v1/formations/{id}` | Détail, spécialités, prérequis |
+| `GET /api/v1/formations/{id}/tuition-fees?academic_year=` | Frais de scolarité |
+| `GET /api/v1/formations/{id}/admission-conditions?entry_year=&route=` | Conditions d’admission et diplômes acceptés |
+| `GET /api/v1/programs?institution=&formation_id=&specialty_id=&academic_year=` | Programmes par année |
+| `GET /api/v1/programs/{id}` | Détail avec matières par semestre |
+
+`POST`/`PATCH` sur `/api/v1/formations` et `/api/v1/programs` sont réservés aux
+responsables ayant la permission `academique` ou `administration` **sur
+l’établissement concerné** (403 sinon, 409 en cas de doublon). Les lignes
+`is_demo: true` sont fictives et ne doivent pas être présentées comme
+officielles.
+
+## Chat visiteur avec mémoire (SA-37)
+
+`POST /api/visitor-sessions/{id}/chat` (jeton de session) enregistre le message
+du visiteur, envoie au LLM les derniers messages de la mémoire temporaire comme
+historique, puis enregistre la réponse. Si le modèle est indisponible, le
+message du visiteur reste enregistré (503) et peut être renvoyé.
+
+## Préinscriptions, équivalences et rendez-vous (SA-70/71/72/74/75)
+
+Toutes les routes sont sous `/api/v1`. Un candidat ne voit que ses propres
+dossiers (404 sinon) ; un responsable a besoin d’une permission sur
+l’établissement concerné (403 sinon). Chaque changement d’état est historisé
+(`request_status_history`).
+
+| Route | Qui | Rôle |
+|---|---|---|
+| `POST /preregistrations` · `POST /equivalences` | C | Créer un brouillon (409 si un dossier actif existe) |
+| `GET /preregistrations` · `GET /equivalences` (`?status=`) | C, R | Lister ses dossiers / ceux de son établissement |
+| `POST /{type}/{id}/submit` `{"consent": true}` | C | Soumettre avec consentement (une équivalence incomplète est resoumise) |
+| `POST /{type}/{id}/transitions` `{"to_status", "reason"}` | R | Faire avancer le dossier ; refus et décisions motivés |
+| `POST /preregistrations/{id}/withdraw` | C | Abandonner |
+| `PUT /equivalences/{id}/courses` | C | Déclarer les cours suivis (brouillon ou incomplet) |
+| `POST /equivalences/{id}/analysis` `{"program_id"}` · `GET …/analysis` | C, R | Comparer les matières et produire le rapport |
+| `POST /slots` · `GET /slots` | R (entretien) · C, R | Ouvrir / voir les créneaux |
+| `POST /appointments` · `GET /appointments` | C, R | Réserver (candidat) ou proposer (responsable) |
+| `PATCH /appointments/{id}` `{"action"}` | C, R | `confirm`, `cancel` (C, R) ; `done`, `absent` (R) |
+
+**Analyse d’équivalence.** Pour une entrée en année N, les matières
+obligatoires des semestres 1 à 2(N−1) du programme visé sont comparées aux
+cours déclarés (intitulés sans accents ni mots vides, appariement un à un).
+Une matière est *validée* si l’intitulé est proche (similarité ≥ 0,6), la
+note ≥ 10/20 et les crédits ≥ 75 % ; *partielle* si l’intitulé correspond
+mais pas la note ou les crédits ; *non couverte* sinon. La couverture des
+crédits donne une **proposition** (≥ 85 % : ACCEPTEE, ≥ 40 % : PARTIELLE,
+sinon REFUSEE). La décision reste humaine : elle exige une analyse existante
+et un motif, et le responsable peut s’écarter de la proposition.
+
+## Intégration continue (GitHub Actions)
+
+Le workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) s’exécute à
+chaque push sur `master`, sur chaque pull request, et peut être lancé à la main
+(onglet Actions → CI → Run workflow). Il contient cinq jobs indépendants :
+
+| Job | Vérifie |
+|---|---|
+| Backend · tests | `pytest backend/tests` : tests unitaires + tests d’intégration sur PostgreSQL 16/pgvector (les tests Ollama réels restent ignorés) |
+| Backend · migrations | PostgreSQL 16 + pgvector : `alembic upgrade head`, `alembic check` (modèles ↔ migrations), puis downgrade/upgrade |
+| Évaluation LLM · tests | `pytest eval/llm_comparison/tests` (Ollama simulé, aucun modèle téléchargé) |
+| Frontend · build + audit | `npm ci`, `npm run build`, `npm audit --omit=dev` |
+| Docker · compose + images | validation de `docker-compose.yml` et build des images |
+
+Aucun secret n’est nécessaire : la CI utilise des identifiants factices et
+`.env.example`. Le benchmark LLM réel (avec Ollama) reste à lancer en local.

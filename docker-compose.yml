@@ -75,5 +75,31 @@ services:
       - ./frontend:/app
       - /app/node_modules
 
+  pgadmin:
+    # Local database browser, never started with the app: make pgadmin
+    profiles: ["tools"]
+    image: dpage/pgadmin4:9
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-dev@smartcampus.example.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-local-dev-only}
+      # Desktop mode: no pgAdmin login screen; reachable from this PC only.
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+      PGADMIN_SERVER_JSON_FILE: /tmp/servers.json
+      # Each developer's own .env values: their local database, no typing.
+      APP_DB_NAME: ${APP_DB_NAME}
+      APP_DB_USER: ${APP_DB_USER}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+    entrypoint: ["/bin/sh", "/pgadmin-init/init.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5050:80"
+    volumes:
+      - ./db/pgadmin/init.sh:/pgadmin-init/init.sh:ro
+      - smartcampus_pgadmin:/var/lib/pgadmin
+
 volumes:
   smartcampus_pgdata:
+  smartcampus_pgadmin:

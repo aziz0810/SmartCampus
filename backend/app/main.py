@@ -11,7 +11,9 @@ from sqlalchemy.orm import Session
 
 from app.api.auth import router as auth_router
 from app.api.candidates import router as candidates_router
+from app.api.catalog import router as catalog_router
 from app.api.conversations import router as conversations_router
+from app.api.requests import router as requests_router
 from app.api.responsible import admin_router, responsible_router
 from app.api.visitor_sessions import router as visitor_sessions_router
 from app.config import settings
@@ -36,6 +38,8 @@ app.include_router(visitor_sessions_router)
 app.include_router(auth_router)
 app.include_router(conversations_router)
 app.include_router(candidates_router)
+app.include_router(catalog_router)
+app.include_router(requests_router)
 app.include_router(responsible_router)
 app.include_router(admin_router)
 app.include_router(llm_router)

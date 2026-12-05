@@ -1,6 +1,7 @@
 import hashlib
 import secrets
 import uuid
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import delete, select
@@ -140,6 +141,33 @@ def add_user_message(
     db.commit()
     db.refresh(message)
     return message, settings.visitor_session_max_messages - session.turn_count
+
+
+@dataclass(frozen=True, slots=True)
+class MemoryTurn:
+    """Plain snapshot of a stored message, safe to use after later commits."""
+
+    role: str
+    content: str
+
+
+def start_chat_turn(
+    db: Session,
+    session_id: uuid.UUID,
+    access_token: str,
+    content: str,
+) -> tuple[list[MemoryTurn], VisitorMessage, int]:
+    """Read the memory window, then record the visitor's new message (SA-37).
+
+    The history is captured *before* the new message is stored so it does not
+    contain it, and as plain values because storing may trim old rows.
+    """
+    history = [
+        MemoryTurn(role=message.role, content=message.content)
+        for message in get_recent_messages(db, session_id, access_token)
+    ]
+    message, remaining = add_user_message(db, session_id, access_token, content)
+    return history, message, remaining
 
 
 def add_assistant_message(

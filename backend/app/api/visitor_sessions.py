@@ -1,13 +1,25 @@
+import time
 from typing import Annotated, NoReturn
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db import get_db
+from app.llm.base import (
+    LLMBadResponseError,
+    LLMRateLimitError,
+    LLMTimeoutError,
+    LLMUnavailableError,
+)
+from app.llm.router import PROMPT_VERSION, _error_for_llm_exception, _write_event, get_chat_service
+from app.llm.service import ChatService
 from app.schemas.visitor import (
+    VisitorChatRequest,
+    VisitorChatResponse,
     VisitorMessageAdded,
     VisitorMessageCreate,
     VisitorMessageResponse,
@@ -18,11 +30,21 @@ from app.services.visitor_sessions import (
     VisitorMessageLimitReached,
     VisitorSessionExpired,
     VisitorSessionNotFound,
+    add_assistant_message,
     add_user_message,
     create_visitor_session,
     delete_visitor_session,
     get_recent_messages,
+    start_chat_turn,
 )
+
+_SESSION_ERRORS = (
+    VisitorSessionNotFound,
+    VisitorSessionExpired,
+    InvalidVisitorToken,
+    VisitorMessageLimitReached,
+)
+_LLM_ERRORS = (LLMBadResponseError, LLMRateLimitError, LLMTimeoutError, LLMUnavailableError)
 
 router = APIRouter(prefix="/api/visitor-sessions", tags=["visitor sessions"])
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -128,3 +150,79 @@ def delete_session(
     except (VisitorSessionNotFound, VisitorSessionExpired, InvalidVisitorToken) as exc:
         _raise_session_error(exc)
     return Response(status_code=204)
+
+
+@router.post("/{session_id}/chat", response_model=VisitorChatResponse)
+async def chat_in_session(
+    session_id: UUID,
+    payload: VisitorChatRequest,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    token: Annotated[str, Depends(_access_token)],
+    service: Annotated[ChatService, Depends(get_chat_service)],
+) -> VisitorChatResponse:
+    """Talk to the assistant with the session's temporary memory (SA-37).
+
+    The visitor's message is stored first, so it is kept even when the model
+    is unavailable (the client can simply retry). The model sees the recent
+    memory window as history; its reply is stored as an assistant turn.
+    """
+    request_id = getattr(request.state, "request_id", "")
+    try:
+        history, user_message, remaining = await run_in_threadpool(
+            start_chat_turn, db, session_id, token, payload.message
+        )
+    except _SESSION_ERRORS as exc:
+        _raise_session_error(exc)
+
+    messages = service.build_messages(
+        message=payload.message,
+        history=history,
+        language_hint=payload.language_hint,
+    )
+    started = time.perf_counter()
+    try:
+        result = await service.chat(messages=messages, client_key=f"visitor:{session_id}")
+    except _LLM_ERRORS as exc:
+        error = _error_for_llm_exception(exc)
+        _write_event({
+            "event": "visitor_chat_failed",
+            "request_id": request_id,
+            "provider": settings.llm_provider,
+            "model": settings.llm_model,
+            "status": error.status_code,
+            "latency_ms": round((time.perf_counter() - started) * 1000),
+            "prompt_tokens": None,
+            "completion_tokens": None,
+            "error_code": error.code,
+            "prompt_version": PROMPT_VERSION,
+        })
+        raise error from None
+
+    try:
+        assistant_message = await run_in_threadpool(
+            add_assistant_message, db, session_id, result.text
+        )
+    except (VisitorSessionNotFound, VisitorSessionExpired) as exc:
+        # The session ended (deleted or expired) while the model was answering.
+        _raise_session_error(exc)
+
+    _write_event({
+        "event": "visitor_chat_completed",
+        "request_id": request_id,
+        "provider": result.provider,
+        "model": result.model,
+        "status": 200,
+        "latency_ms": round((time.perf_counter() - started) * 1000),
+        "prompt_tokens": result.usage.prompt_tokens,
+        "completion_tokens": result.usage.completion_tokens,
+        "error_code": None,
+        "prompt_version": PROMPT_VERSION,
+    })
+    return VisitorChatResponse(
+        user_message=VisitorMessageResponse.model_validate(user_message),
+        assistant_message=VisitorMessageResponse.model_validate(assistant_message),
+        messages_remaining=remaining,
+        model=result.model,
+        request_id=request_id,
+    )
