@@ -4,7 +4,7 @@ import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 
 import {
-  chatInVisitorSession,
+  agentChatInVisitorSession,
   createVisitorSession,
   deleteVisitorSession,
   getVisitorMessages,
@@ -13,18 +13,23 @@ import {
   VisitorSession,
 } from "@/lib/api";
 import {
-  apiAddConversationMessage,
+  apiCandidateAgentChat,
   apiClaimVisitorSession,
   apiCreateConversation,
   apiDeleteConversation,
   apiGetConversation,
   apiGetMyProfile,
+  apiGetMyRecommendations,
   apiListConversations,
+  apiListPendingConfirmations,
+  apiResolvePendingConfirmation,
   apiUpdateMyProfile,
   AuthApiError,
   CandidateProfileOut,
   ConversationDetailOut,
   ConversationSummaryOut,
+  FormationRecommendationOut,
+  PendingConfirmationOut,
 } from "@/lib/authApi";
 import { useAuth } from "@/lib/authContext";
 
@@ -106,22 +111,25 @@ function VisitorChatPanel({
     setBusy(true);
     setError("");
     try {
-      const reply = await chatInVisitorSession(
+      const reply = await agentChatInVisitorSession(
         session.session_id,
         session.access_token,
         content.trim(),
       );
-      setMessages((cur) =>
-        [...cur, reply.user_message, reply.assistant_message].slice(-session.memory_limit),
+      const refreshedMessages = await getVisitorMessages(
+        session.session_id,
+        session.access_token,
       );
-      setRemaining(reply.messages_remaining);
-      const updated = { ...session, messages_remaining: reply.messages_remaining };
-      sessionStorage.setItem(VISITOR_STORAGE_KEY, JSON.stringify(updated));
-      setSession(updated);
+      setMessages(refreshedMessages);
+      if (reply.messages_remaining !== null) {
+        setRemaining(reply.messages_remaining);
+        const updated = { ...session, messages_remaining: reply.messages_remaining };
+        sessionStorage.setItem(VISITOR_STORAGE_KEY, JSON.stringify(updated));
+        setSession(updated);
+      }
       setContent("");
     } catch (cause) {
       handleError(cause, "Échec d’envoi.");
-      // The visitor's message is stored even if the assistant failed: show it.
       if (!isSessionGone(cause)) {
         getVisitorMessages(session.session_id, session.access_token)
           .then(setMessages)
@@ -404,21 +412,29 @@ function AuthenticatedCandidateWorkspace() {
   const [profile, setProfile] = useState<CandidateProfileOut | null>(null);
   const [academicLevel, setAcademicLevel] = useState("");
   const [careerGoal, setCareerGoal] = useState("");
+  const [diplomeInput, setDiplomeInput] = useState("");
+  const [domaineInput, setDomaineInput] = useState("");
+  const [recommendations, setRecommendations] = useState<FormationRecommendationOut[]>([]);
+  const [orientationPrompt, setOrientationPrompt] = useState("");
   const [messageText, setMessageText] = useState("");
+  const [pendingConfirmations, setPendingConfirmations] = useState<PendingConfirmationOut[]>([]);
   const [busy, setBusy] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
   const [error, setError] = useState("");
 
   const loadWorkspace = useCallback(async () => {
     try {
-      const [convList, prof] = await Promise.all([
+      const [convList, prof, pendingList] = await Promise.all([
         withFreshToken((t) => apiListConversations(t)),
         withFreshToken((t) => apiGetMyProfile(t)),
+        withFreshToken((t) => apiListPendingConfirmations(t)),
       ]);
       setConversations(convList);
       setProfile(prof);
+      setPendingConfirmations(pendingList);
       setAcademicLevel(prof.academic_level ?? "");
       setCareerGoal(prof.career_goal ?? "");
+      setDomaineInput((prof.interests ?? []).join(", "));
       if (convList.length > 0 && !activeConv) {
         const detail = await withFreshToken((t) =>
           apiGetConversation(t, convList[0].id),
@@ -527,18 +543,61 @@ function AuthenticatedCandidateWorkspace() {
     if (!activeConv || !messageText.trim()) return;
     setBusy(true);
     setError("");
+    setStatusMessage("");
     try {
-      const msg = await withFreshToken((t) =>
-        apiAddConversationMessage(t, activeConv.id, messageText.trim()),
+      const reply = await withFreshToken((t) =>
+        apiCandidateAgentChat(t, activeConv.id, messageText.trim()),
       );
-      setActiveConv((prev) =>
-        prev ? { ...prev, messages: [...prev.messages, msg] } : prev,
-      );
+      if (reply.pending_confirmations.length > 0) {
+        setPendingConfirmations((prev) => {
+          const existingIds = new Set(prev.map((p) => p.action_id));
+          const fresh = reply.pending_confirmations.filter(
+            (p) => !existingIds.has(p.action_id),
+          );
+          return [...fresh, ...prev];
+        });
+      }
       setMessageText("");
-      const list = await withFreshToken((t) => apiListConversations(t));
+      const [detail, list] = await Promise.all([
+        withFreshToken((t) => apiGetConversation(t, activeConv.id)),
+        withFreshToken((t) => apiListConversations(t)),
+      ]);
+      setActiveConv(detail);
       setConversations(list);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Envoi impossible.");
+      withFreshToken((t) => apiGetConversation(t, activeConv.id))
+        .then(setActiveConv)
+        .catch(() => undefined);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleResolvePendingAction(actionId: string, approved: boolean) {
+    setBusy(true);
+    setError("");
+    setStatusMessage("");
+    try {
+      const resolved = await withFreshToken((t) =>
+        apiResolvePendingConfirmation(t, actionId, approved),
+      );
+      setPendingConfirmations((prev) =>
+        prev.filter((p) => p.action_id !== actionId),
+      );
+      if (resolved.status === "confirmed") {
+        setStatusMessage(`Action confirmée et exécutée : ${resolved.summary}`);
+        const prof = await withFreshToken((t) => apiGetMyProfile(t));
+        setProfile(prof);
+        setAcademicLevel(prof.academic_level ?? "");
+        setCareerGoal(prof.career_goal ?? "");
+      } else {
+        setStatusMessage("Action annulée — aucune modification enregistrée.");
+      }
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Traitement impossible.",
+      );
     } finally {
       setBusy(false);
     }
@@ -571,16 +630,62 @@ function AuthenticatedCandidateWorkspace() {
     setError("");
     setStatusMessage("");
     try {
+      const interests = domaineInput
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
       const updated = await withFreshToken((t) =>
         apiUpdateMyProfile(t, {
           academic_level: academicLevel.trim() || null,
           career_goal: careerGoal.trim() || null,
+          interests: interests.length > 0 ? interests : null,
         }),
       );
       setProfile(updated);
       setStatusMessage("Profil candidat mis à jour.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Mise à jour impossible.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleComputeRecommendations() {
+    setBusy(true);
+    setError("");
+    setOrientationPrompt("");
+    setRecommendations([]);
+    try {
+      const res = await withFreshToken((t) =>
+        apiGetMyRecommendations(t, {
+          diplome: diplomeInput.trim() || undefined,
+          niveau: academicLevel.trim() || undefined,
+          domaine: domaineInput.trim() || undefined,
+          objectifs: careerGoal.trim() || undefined,
+        }),
+      );
+      setRecommendations(res.recommendations);
+    } catch (cause) {
+      if (
+        cause instanceof AuthApiError &&
+        cause.status === 409 &&
+        typeof cause.detail === "object" &&
+        cause.detail !== null &&
+        "follow_up_question" in cause.detail
+      ) {
+        setOrientationPrompt(
+          String(
+            (cause.detail as { follow_up_question?: string }).follow_up_question ??
+              cause.message,
+          ),
+        );
+      } else {
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : "Impossible de calculer les recommandations.",
+        );
+      }
     } finally {
       setBusy(false);
     }
@@ -636,6 +741,38 @@ function AuthenticatedCandidateWorkspace() {
           {error}
         </p>
       )}
+
+      {/* Pending HITL Confirmations for Mutating Agent Tools */}
+      {pendingConfirmations.map((pc) => (
+        <section
+          className="panel claim-banner-card"
+          key={pc.action_id}
+          role="region"
+          aria-label="Confirmation d'action requise"
+        >
+          <p className="eyebrow">Confirmation explicite requise</p>
+          <h2>Valider cette opération ?</h2>
+          <p>{pc.summary}</p>
+          <div className="button-row" style={{ marginTop: "0.75rem" }}>
+            <button
+              className="primary-button"
+              type="button"
+              disabled={busy}
+              onClick={() => handleResolvePendingAction(pc.action_id, true)}
+            >
+              Confirmer l’opération
+            </button>
+            <button
+              className="secondary-button"
+              type="button"
+              disabled={busy}
+              onClick={() => handleResolvePendingAction(pc.action_id, false)}
+            >
+              Annuler
+            </button>
+          </div>
+        </section>
+      ))}
 
       {/* Permanent Conversations Section */}
       <section className="panel">
@@ -725,28 +862,48 @@ function AuthenticatedCandidateWorkspace() {
         )}
       </section>
 
-      {/* Candidate Profile Section */}
+      {/* Candidate Profile & Personalized Orientation Section */}
       {profile && (
         <section className="panel">
-          <p className="eyebrow">Profil d’orientation</p>
-          <h2>Mes informations</h2>
+          <p className="eyebrow">Parcours d’orientation personnalisée</p>
+          <h2>Mon profil &amp; recommandations</h2>
           <form className="auth-form" onSubmit={handleSaveProfile}>
+            <div className="form-field">
+              <label htmlFor="diplome-input">Diplôme actuel ou préparé</label>
+              <input
+                id="diplome-input"
+                type="text"
+                placeholder="ex: Baccalauréat Mathématiques, Prépa, Licence..."
+                value={diplomeInput}
+                onChange={(e) => setDiplomeInput(e.target.value)}
+              />
+            </div>
             <div className="form-field">
               <label htmlFor="academic-level">Niveau d’études</label>
               <input
                 id="academic-level"
                 type="text"
-                placeholder="ex: Terminale Mathématiques, Licence 3..."
+                placeholder="ex: Terminale Mathématiques, Bac+2, Licence 3..."
                 value={academicLevel}
                 onChange={(e) => setAcademicLevel(e.target.value)}
               />
             </div>
             <div className="form-field">
-              <label htmlFor="career-goal">Objectif professionnel</label>
+              <label htmlFor="domaine-input">Domaine &amp; intérêts</label>
+              <input
+                id="domaine-input"
+                type="text"
+                placeholder="ex: Informatique, IA, Gestion, Finance..."
+                value={domaineInput}
+                onChange={(e) => setDomaineInput(e.target.value)}
+              />
+            </div>
+            <div className="form-field">
+              <label htmlFor="career-goal">Objectifs professionnels</label>
               <input
                 id="career-goal"
                 type="text"
-                placeholder="ex: Ingénieur en IA, Management..."
+                placeholder="ex: Devenir ingénieur en IA, Management..."
                 value={careerGoal}
                 onChange={(e) => setCareerGoal(e.target.value)}
               />
@@ -755,8 +912,41 @@ function AuthenticatedCandidateWorkspace() {
               <button className="secondary-button" disabled={busy}>
                 Enregistrer le profil
               </button>
+              <button
+                className="primary-button"
+                type="button"
+                disabled={busy}
+                onClick={handleComputeRecommendations}
+              >
+                Obtenir mes recommandations
+              </button>
             </div>
           </form>
+
+          {orientationPrompt && (
+            <div className="claim-banner" role="status" style={{ marginTop: "1rem" }}>
+              <p>
+                <strong>Profil incomplet :</strong> {orientationPrompt}
+              </p>
+            </div>
+          )}
+
+          {recommendations.length > 0 && (
+            <div className="message-list" style={{ marginTop: "1rem" }}>
+              {recommendations.map((rec) => (
+                <article className="message" key={rec.formation_id}>
+                  <strong>
+                    {rec.name} ({rec.institution}) · Score {rec.score}/100 ·{" "}
+                    {rec.eligibility_status}
+                  </strong>
+                  <p>{rec.justification}</p>
+                  {rec.tuition_preview && (
+                    <p>Tarif indicatif : {rec.tuition_preview}</p>
+                  )}
+                </article>
+              ))}
+            </div>
+          )}
         </section>
       )}
     </div>

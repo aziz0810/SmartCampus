@@ -125,6 +125,42 @@ export async function chatInVisitorSession(
   return (await response.json()) as VisitorChatReply;
 }
 
+export interface VisitorAgentChatReply {
+  reply: string;
+  intent: string;
+  detected_language: string;
+  grounded: boolean;
+  sources: Array<{
+    type?: string;
+    id?: number;
+    name?: string;
+    institution?: string;
+    is_demo?: boolean;
+  }>;
+  tool_calls: Array<{
+    tool_name: string;
+    status: string;
+    reason?: string | null;
+  }>;
+  messages_remaining: number | null;
+  model: string;
+  request_id: string;
+}
+
+/** Send a message to the tool-enabled visitor agent chat endpoint. */
+export async function agentChatInVisitorSession(
+  sessionId: string,
+  accessToken: string,
+  message: string,
+): Promise<VisitorAgentChatReply> {
+  const response = await request(
+    `/api/visitor-sessions/${encodeURIComponent(sessionId)}/agent-chat`,
+    { method: "POST", body: JSON.stringify({ message }) },
+    accessToken,
+  );
+  return (await response.json()) as VisitorAgentChatReply;
+}
+
 export async function deleteVisitorSession(
   sessionId: string,
   accessToken: string,

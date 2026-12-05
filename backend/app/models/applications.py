@@ -55,6 +55,7 @@ APPOINTMENT_STATUSES = ("PROPOSE", "CONFIRME", "REALISE", "ANNULE", "ABSENT")
 APPOINTMENT_ACTIVE = ("PROPOSE", "CONFIRME")
 INTERVIEW_STATUSES = ("A_PREPARER", "PRET", "REALISE")
 INTERVIEW_RESULTS = ("FAVORABLE", "COMPLEMENT_REQUIS", "DEFAVORABLE")
+PENDING_ACTION_STATUSES = ("pending", "confirmed", "cancelled", "expired")
 
 
 def _in_list(column: str, values: tuple[str, ...]) -> str:
@@ -403,4 +404,63 @@ class RequestStatusHistory(Base):
     reason: Mapped[str | None] = mapped_column(Text)
     changed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class AgentPendingAction(Base):
+    """Mutating agent tool call awaiting explicit user confirmation (HITL)."""
+
+    __tablename__ = "agent_pending_action"
+    __table_args__ = (
+        CheckConstraint(
+            _in_list("status", PENDING_ACTION_STATUSES),
+            name="status_allowed",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("app_user.id", ondelete="CASCADE"), index=True
+    )
+    conversation_id: Mapped[int | None] = mapped_column(
+        ForeignKey("conversation.id", ondelete="SET NULL"), index=True
+    )
+    tool_name: Mapped[str] = mapped_column(String(80))
+    arguments_json: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    summary: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), server_default="pending")
+    result_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class AgentToolConfig(TimestampMixin, Base):
+    """Responsable-managed authorization override for a predefined agent business tool."""
+
+    __tablename__ = "agent_tool_config"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tool_name: Mapped[str] = mapped_column(String(80), unique=True)
+    is_enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    allowed_actors: Mapped[list[str]] = mapped_column(JSONB)
+    updated_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("app_user.id", ondelete="SET NULL"), index=True
+    )
+
+
+class AgentSourceConfig(TimestampMixin, Base):
+    """Responsable-managed authorization override for a predefined agent data source."""
+
+    __tablename__ = "agent_source_config"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source_key: Mapped[str] = mapped_column(String(80), unique=True)
+    is_enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    updated_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("app_user.id", ondelete="SET NULL"), index=True
     )

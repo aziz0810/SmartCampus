@@ -47,6 +47,10 @@ class Settings(BaseSettings):
     llm_rate_limit_per_minute: int = Field(default=0, ge=0, le=10000)
     llm_warmup_on_startup: bool = False
     log_llm_content: bool = False
+    agent_max_tool_calls_per_turn: int = Field(default=3, ge=1, le=10)
+    agent_tool_calls_per_minute: int = Field(default=20, ge=1, le=1000)
+    agent_identical_tool_calls_per_minute: int = Field(default=3, ge=1, le=50)
+    agent_confirmation_ttl_minutes: int = Field(default=15, ge=1, le=120)
     # SA-42: official document files live in SeaweedFS (S3 API), not in PostgreSQL.
     s3_endpoint_url: str = Field(default="http://localhost:8333", min_length=1)
     # Address put in temporary download links when the browser cannot reach
