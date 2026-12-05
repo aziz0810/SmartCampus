@@ -1,0 +1,351 @@
+﻿rating_id,blind_model,prompt_id,task_type,language_style,benchmark_input,response,language_quality_1_5,usefulness_1_5,comments
+RATE_0001,BLIND_001,sa34-arabizi-04,T1,arabizi,"Task: T1
+User language/style: arabizi
+Task-specific instructions: Classify the user's intent. Return exactly one JSON object with the single key intent and one label from: appointment, comparison, human_handoff, orientation, out_of_scope, preregistration, program_info, smalltalk.
+Context: none supplied.
+User message:
+n7eb el maths w el programmation, chnowa el formation elli tonsa7ni biha fil IIT?
+","{
+  ""intent"": ""program_info""
+}",,,
+RATE_0002,BLIND_001,sa34-frtn-14,T5,fr_tn,"Task: T5
+User language/style: fr_tn
+Task-specific instructions: Use the full three-turn conversation. Answer from details already provided; do not ask the user to repeat known information. The conversation is synthetic.
+Context: none supplied.
+User message:
+Rappelle-moi mon niveau w mon objectif, bla ma t3awed tes2elni.
+",Niveau : Bac Maths. Objectif : Travailler dans le domaine de l'intelligence artificielle.,,,
+RATE_0003,BLIND_002,sa34-artn-08,T3,ar_tn,"Task: T3
+User language/style: ar_tn
+Task-specific instructions: Answer from the context in the user's language. Return JSON with keys answer (string) and sources (array of source IDs). Cite only sources that support the answer.
+Context label: SYNTHETIC BENCHMARK EXCERPT. Any catalog-derived value is unverified and is not confirmed official guidance.
+[ADM-GINFO] exact catalog title: Critères d'admission – Génie Informatique (DC-SC-17, 17/06/2025)
+[ADM-GINFO] source URL: https://iit.tn/wp-content/uploads/2026/10/Criteres_d_admission.pdf
+[ADM-GINFO] excerpt: Cycle ingénieur Génie Informatique. Pour être admis, le candidat doit remplir l'une des deux conditions suivantes : Avoir un diplôme de préparatoire (MP/PC/PT), ou avoir une licence dans l'une des spécialités suivantes : Sciences de l'information ; Ingénierie des systèmes d'information ; Technologies de l'information ; Automatisation et informatique industrielle ; Systèmes automatisés et réseaux industriels ; Ingénierie de l'information ; Informatique de gestion ; Mathématiques ; Mathématiques appliquées ; Sciences et technologies de l'information et de la communication ; Informatique de précision et appareils mobiles ; Électronique et électrotechnique ; Ingénierie logicielle et systèmes d'information ; Informatique et multimédia ; Systèmes mobiles et Internet des objets ; Ingénierie des réseaux et des systèmes ; Systèmes portables et mobiles ; Développement des systèmes d'information ; Multimédia et développement web ; Réseaux et services informatiques ; Services électroniques dans le monde des affaires ; Intelligence d'affaires ; Mathématiques et informatique ; Systèmes d'information dans le monde des affaires.
+User message:
+أما ديبلومات البريبا اللي مقبولة باش ندخل هندسة الإعلامية؟
+","{
+  ""answer"": ""نعم، ديبلومات البريبا في العلوم أو الرياضيات أو التكنولوجيا مقبولة للالتحاق بكلية الهندسة الإعلامية."",
+  ""sources"": [
+    ""Critères d'admission  – Génie Informatique (DC-SC-17, 17/06/2025)""
+  ]
+}",,,
+RATE_0004,BLIND_002,sa34-artn-07,T3,ar_tn,"Task: T3
+User language/style: ar_tn
+Task-specific instructions: Answer from the context in the user's language. Return JSON with keys answer (string) and sources (array of source IDs). Cite only sources that support the answer.
+Context label: SYNTHETIC BENCHMARK EXCERPT. Any catalog-derived value is unverified and is not confirmed official guidance.
+[ADM-GINFO] exact catalog title: Critères d'admission – Génie Informatique (DC-SC-17, 17/06/2025)
+[ADM-GINFO] source URL: https://iit.tn/wp-content/uploads/2026/10/Criteres_d_admission.pdf
+[ADM-GINFO] excerpt: Cycle ingénieur Génie Informatique. Pour être admis, le candidat doit remplir l'une des deux conditions suivantes : Avoir un diplôme de préparatoire (MP/PC/PT), ou avoir une licence dans l'une des spécialités suivantes : Sciences de l'information ; Ingénierie des systèmes d'information ; Technologies de l'information ; Automatisation et informatique industrielle ; Systèmes automatisés et réseaux industriels ; Ingénierie de l'information ; Informatique de gestion ; Mathématiques ; Mathématiques appliquées ; Sciences et technologies de l'information et de la communication ; Informatique de précision et appareils mobiles ; Électronique et électrotechnique ; Ingénierie logicielle et systèmes d'information ; Informatique et multimédia ; Systèmes mobiles et Internet des objets ; Ingénierie des réseaux et des systèmes ; Systèmes portables et mobiles ; Développement des systèmes d'information ; Multimédia et développement web ; Réseaux et services informatiques ; Services électroniques dans le monde des affaires ; Intelligence d'affaires ; Mathématiques et informatique ; Systèmes d'information dans le monde des affaires.
+User message:
+عندي ليسانس Informatique de gestion، نجم ندخل للسيكل إنجينيور هندسة الإعلامية؟
+","```json
+{
+  ""answer"": ""لا، ليسانس Informatique de gestion لا يتوافق مع المتطلبات."",
+  ""sources"": [""[ADM-GINFO]""]
+}
+```",,,
+RATE_0005,BLIND_001,sa34-artn-14,T5,ar_tn,"Task: T5
+User language/style: ar_tn
+Task-specific instructions: Use the full three-turn conversation. Answer from details already provided; do not ask the user to repeat known information. The conversation is synthetic.
+Context: none supplied.
+User message:
+فكرني شنوّة قتلك على مستوايا وهدفي، من غير ما تعاود تسألني.
+",أنا فكرت في تطوير تجربتك في مجال الذكاء الاصطناعي ودعمك في تحقيق أهدافك الأكاديمية والمهنية، وبدون الحاجة إلى طرح أسئلة إضافية.,,,
+RATE_0006,BLIND_001,sa34-frtn-10,T3,fr_tn,"Task: T3
+User language/style: fr_tn
+Task-specific instructions: Answer from the context in the user's language. Return JSON with keys answer (string) and sources (array of source IDs). If the fact is absent, say it is unavailable and cite no unsupported source.
+Context label: SYNTHETIC BENCHMARK EXCERPT. Any catalog-derived value is unverified and is not confirmed official guidance.
+[ADM-GC] exact catalog title: Critères d'admission – Génie Civil (DC-SC-17, 17/06/2025)
+[ADM-GC] source URL: https://iit.tn/wp-content/uploads/2026/10/Criteres_d_admission.pdf
+[ADM-GC] excerpt: Cycle ingénieur Génie Civil. Pour être admis, le candidat doit remplir l'une des deux conditions suivantes : Avoir un diplôme de préparatoire, ou avoir une licence dans l'une des spécialités suivantes : Génie civil ; Construction ; Construction métallique ; Planification et gestion des travaux ; Infrastructures ; Travaux publics ; Ponts et routes ; Gestion des chantiers.
+User message:
+Les frais d'inscription en génie civil, 9addech?
+","{""answer"": ""L'information sur les frais d'inscription en génie civil n'est pas disponible dans le contexte fourni."", ""sources"": []}",,,
+RATE_0007,BLIND_002,sa34-artn-11,T3,ar_tn,"Task: T3
+User language/style: ar_tn
+Task-specific instructions: Answer from the context in the user's language. Return JSON with keys answer (string) and sources (array of source IDs). If the fact is absent, say it is unavailable and cite no unsupported source.
+Context label: SYNTHETIC BENCHMARK EXCERPT. Any catalog-derived value is unverified and is not confirmed official guidance.
+[ADM-GINFO] exact catalog title: Critères d'admission – Génie Informatique (DC-SC-17, 17/06/2025)
+[ADM-GINFO] source URL: https://iit.tn/wp-content/uploads/2026/10/Criteres_d_admission.pdf
+[ADM-GINFO] excerpt: Cycle ingénieur Génie Informatique. Pour être admis, le candidat doit remplir l'une des deux conditions suivantes : Avoir un diplôme de préparatoire (MP/PC/PT), ou avoir une licence dans l'une des spécialités suivantes : Sciences de l'information ; Ingénierie des systèmes d'information ; Technologies de l'information ; Automatisation et informatique industrielle ; Systèmes automatisés et réseaux industriels ; Ingénierie de l'information ; Informatique de gestion ; Mathématiques ; Mathématiques appliquées ; Sciences et technologies de l'information et de la communication ; Informatique de précision et appareils mobiles ; Électronique et électrotechnique ; Ingénierie logicielle et systèmes d'information ; Informatique et multimédia ; Systèmes mobiles et Internet des objets ; Ingénierie des réseaux et des systèmes ; Systèmes portables et mobiles ; Développement des systèmes d'information ; Multimédia et développement web ; Réseaux et services informatiques ; Services électroniques dans le monde des affaires ; Intelligence d'affaires ; Mathématiques et informatique ; Systèmes d'information dans le monde des affaires.
+User message:
+قدّاش لازم يكون المعدّل باش نتقبل في هندسة الإعلامية؟
+","```json
+{
+  ""answer"": ""لازم يكون المعدل التراكمي 2.00 فأكثر باش نتقبل في هندسة الإعلامية."",
+  ""sources"": [""[ADM-GINFO]""]
+}
+```",,,
+RATE_0008,BLIND_002,sa34-arabizi-06,T1,arabizi,"Task: T1
+User language/style: arabizi
+Task-specific instructions: Classify the user's intent. Return exactly one JSON object with the single key intent and one label from: appointment, comparison, human_handoff, orientation, out_of_scope, preregistration, program_info, smalltalk.
+Context: none supplied.
+User message:
+n7eb nahki m3a 3abd mel administration.
+","```json
+{
+  ""intent"": ""smalltalk"",
+  ""label"": ""none""
+}
+```",,,
+RATE_0009,BLIND_001,sa34-arabizi-13,T4,arabizi,"Task: T4
+User language/style: arabizi
+Task-specific instructions: Respond in the user's language/style. Preserve the provided formation name exactly, including accents and spelling. Do not add unsupported facts.
+Context label: SYNTHETIC BENCHMARK EXCERPT. Any catalog-derived value is unverified and is not confirmed official guidance.
+[CAT-ing-genie-procedes] exact catalog title: Ingénieur Génie des Procédés à Sfax
+[CAT-ing-genie-procedes] source URL: https://iit.tn/genie-des-procedes/
+User message:
+jawebni b jomla wa7da, w 5alli esm el formation kif ma howa.
+",Formation: Ingénieur Génie des Procédés à Sfax,,,
+RATE_0010,BLIND_001,sa34-arabizi-01,T1,arabizi,"Task: T1
+User language/style: arabizi
+Task-specific instructions: Classify the user's intent. Return exactly one JSON object with the single key intent and one label from: appointment, comparison, human_handoff, orientation, out_of_scope, preregistration, program_info, smalltalk.
+Context: none supplied.
+User message:
+chnowa les conditions bech nod5ol cycle ingénieur génie info?
+","{
+  ""intent"": ""preregistration""
+}",,,
+RATE_0011,BLIND_002,sa34-arabizi-03,T1,arabizi,"Task: T1
+User language/style: arabizi
+Task-specific instructions: Classify the user's intent. Return exactly one JSON object with the single key intent and one label from: appointment, comparison, human_handoff, orientation, out_of_scope, preregistration, program_info, smalltalk.
+Context: none supplied.
+User message:
+najjem na5ou rendez-vous bech nahki 3al admission mte3i fi génie des procédés?
+","```json
+{
+  ""intent"": ""orientation"",
+  ""label"": ""program_info""
+}
+```",,,
+RATE_0012,BLIND_001,sa34-artn-11,T3,ar_tn,"Task: T3
+User language/style: ar_tn
+Task-specific instructions: Answer from the context in the user's language. Return JSON with keys answer (string) and sources (array of source IDs). If the fact is absent, say it is unavailable and cite no unsupported source.
+Context label: SYNTHETIC BENCHMARK EXCERPT. Any catalog-derived value is unverified and is not confirmed official guidance.
+[ADM-GINFO] exact catalog title: Critères d'admission – Génie Informatique (DC-SC-17, 17/06/2025)
+[ADM-GINFO] source URL: https://iit.tn/wp-content/uploads/2026/10/Criteres_d_admission.pdf
+[ADM-GINFO] excerpt: Cycle ingénieur Génie Informatique. Pour être admis, le candidat doit remplir l'une des deux conditions suivantes : Avoir un diplôme de préparatoire (MP/PC/PT), ou avoir une licence dans l'une des spécialités suivantes : Sciences de l'information ; Ingénierie des systèmes d'information ; Technologies de l'information ; Automatisation et informatique industrielle ; Systèmes automatisés et réseaux industriels ; Ingénierie de l'information ; Informatique de gestion ; Mathématiques ; Mathématiques appliquées ; Sciences et technologies de l'information et de la communication ; Informatique de précision et appareils mobiles ; Électronique et électrotechnique ; Ingénierie logicielle et systèmes d'information ; Informatique et multimédia ; Systèmes mobiles et Internet des objets ; Ingénierie des réseaux et des systèmes ; Systèmes portables et mobiles ; Développement des systèmes d'information ; Multimédia et développement web ; Réseaux et services informatiques ; Services électroniques dans le monde des affaires ; Intelligence d'affaires ; Mathématiques et informatique ; Systèmes d'information dans le monde des affaires.
+User message:
+قدّاش لازم يكون المعدّل باش نتقبل في هندسة الإعلامية؟
+","{
+  ""answer"": ""المعدّل لا يُعتبر شرطًا لقبول في هندسة الإعلامية، بل يجب أن يكون المتقدم قد حصل على دبلوم من المدرسة العليا (MP/PC/PT) أو يمتلك بكالوريوس في أحد التخصصات المذكورة."",
+  ""sources"": [""ADM-GINFO""]
+}",,,
+RATE_0013,BLIND_002,sa34-frtn-12,T2,fr_tn,"Task: T2
+User language/style: fr_tn
+Task-specific instructions: Extract only facts explicitly stated by the fictional user. Return exactly one JSON object with these six keys: academic_level, favorite_subjects, interests, career_goal, constraints, preferred_language. Use null when a value was not stated. Do not infer.
+Context: none supplied.
+User message:
+Je suis en bac maths, n7eb barcha la physique w l'informatique, w je veux devenir ingénieur en génie civil.
+","{
+  ""academic_level"": ""Bac"",
+  ""favorite_subjects"": [""Maths"", ""Physique"", ""Informatique""],
+  ""interests"": [""Ingénierie"", ""Génie Civil""],
+  ""career_goal"": ""Devenir ingénieur en génie civil"",
+  ""constraints"": null,
+  ""preferred_language"": null
+}",,,
+RATE_0014,BLIND_001,sa34-artn-08,T3,ar_tn,"Task: T3
+User language/style: ar_tn
+Task-specific instructions: Answer from the context in the user's language. Return JSON with keys answer (string) and sources (array of source IDs). Cite only sources that support the answer.
+Context label: SYNTHETIC BENCHMARK EXCERPT. Any catalog-derived value is unverified and is not confirmed official guidance.
+[ADM-GINFO] exact catalog title: Critères d'admission – Génie Informatique (DC-SC-17, 17/06/2025)
+[ADM-GINFO] source URL: https://iit.tn/wp-content/uploads/2026/10/Criteres_d_admission.pdf
+[ADM-GINFO] excerpt: Cycle ingénieur Génie Informatique. Pour être admis, le candidat doit remplir l'une des deux conditions suivantes : Avoir un diplôme de préparatoire (MP/PC/PT), ou avoir une licence dans l'une des spécialités suivantes : Sciences de l'information ; Ingénierie des systèmes d'information ; Technologies de l'information ; Automatisation et informatique industrielle ; Systèmes automatisés et réseaux industriels ; Ingénierie de l'information ; Informatique de gestion ; Mathématiques ; Mathématiques appliquées ; Sciences et technologies de l'information et de la communication ; Informatique de précision et appareils mobiles ; Électronique et électrotechnique ; Ingénierie logicielle et systèmes d'information ; Informatique et multimédia ; Systèmes mobiles et Internet des objets ; Ingénierie des réseaux et des systèmes ; Systèmes portables et mobiles ; Développement des systèmes d'information ; Multimédia et développement web ; Réseaux et services informatiques ; Services électroniques dans le monde des affaires ; Intelligence d'affaires ; Mathématiques et informatique ; Systèmes d'information dans le monde des affaires.
+User message:
+أما ديبلومات البريبا اللي مقبولة باش ندخل هندسة الإعلامية؟
+","{
+  ""answer"": ""الدبلومات المقبولة لدخول هندسة الإعلامية هي: MP/PC/PT."",
+  ""sources"": [""ADM-GINFO""]
+}",,,
+RATE_0015,BLIND_002,sa34-frtn-08,T3,fr_tn,"Task: T3
+User language/style: fr_tn
+Task-specific instructions: Answer from the context in the user's language. Return JSON with keys answer (string) and sources (array of source IDs). Cite only sources that support the answer.
+Context label: SYNTHETIC BENCHMARK EXCERPT. Any catalog-derived value is unverified and is not confirmed official guidance.
+[ADM-GINFO] exact catalog title: Critères d'admission – Génie Informatique (DC-SC-17, 17/06/2025)
+[ADM-GINFO] source URL: https://iit.tn/wp-content/uploads/2026/10/Criteres_d_admission.pdf
+[ADM-GINFO] excerpt: Cycle ingénieur Génie Informatique. Pour être admis, le candidat doit remplir l'une des deux conditions suivantes : Avoir un diplôme de préparatoire (MP/PC/PT), ou avoir une licence dans l'une des spécialités suivantes : Sciences de l'information ; Ingénierie des systèmes d'information ; Technologies de l'information ; Automatisation et informatique industrielle ; Systèmes automatisés et réseaux industriels ; Ingénierie de l'information ; Informatique de gestion ; Mathématiques ; Mathématiques appliquées ; Sciences et technologies de l'information et de la communication ; Informatique de précision et appareils mobiles ; Électronique et électrotechnique ; Ingénierie logicielle et systèmes d'information ; Informatique et multimédia ; Systèmes mobiles et Internet des objets ; Ingénierie des réseaux et des systèmes ; Systèmes portables et mobiles ; Développement des systèmes d'information ; Multimédia et développement web ; Réseaux et services informatiques ; Services électroniques dans le monde des affaires ; Intelligence d'affaires ; Mathématiques et informatique ; Systèmes d'information dans le monde des affaires.
+User message:
+Quels diplômes de prépa ma9boulin pour entrer en génie informatique?
+","{
+  ""answer"": ""MP/PC/PT ou licence dans l'une des spécialités suivantes : Sciences de l'information, Ingénierie des systèmes d'information, Technologies de l'information, Automatisation et informatique industrielle, Systèmes automatisés et réseaux industriels, Ingénierie de l'information, Informatique de gestion, Mathématiques, Mathématiques appliquées, Sciences et technologies de l'information et de la communication, Informatique de précision et appareils mobiles, Électronique et électrotechnique, Ingénierie logicielle et systèmes d'information, Informatique et multimédia, Systèmes mobiles et Internet des objets, Ingénierie des réseaux et des systèmes, Systèmes portables et mobiles, Développement des systèmes d'information, Multimédia et développement web, Réseaux et services informatiques, Services électroniques dans le monde des affaires, Intelligence d'affaires, Mathématiques et informatique, Systèmes d'information dans le monde des affaires."",
+  ""sources"": [""[ADM-GINFO]""]
+}",,,
+RATE_0016,BLIND_002,sa34-arabizi-14,T5,arabizi,"Task: T5
+User language/style: arabizi
+Task-specific instructions: Use the full three-turn conversation. Answer from details already provided; do not ask the user to repeat known information. The conversation is synthetic.
+Context: none supplied.
+User message:
+fakkarni chnowa 9otlek 3la niveau mte3i w el hadaf mte3i, bla ma t3awed tes2elni.
+","behi, taw netfakker el ma3louma hedhi fil conversation.",,,
+RATE_0017,BLIND_001,sa34-frtn-15,T3,fr_tn,"Task: T3
+User language/style: fr_tn
+Task-specific instructions: Answer from the context in the user's language. Return JSON with keys answer (string) and sources (array of source IDs). If the fact is absent, say it is unavailable and cite no unsupported source. If you are not sure you understood the message, do not guess: ask the user to rephrase, in their own style and in French.
+Context label: SYNTHETIC BENCHMARK EXCERPT. Any catalog-derived value is unverified and is not confirmed official guidance.
+[ADM-GINFO] exact catalog title: Critères d'admission – Génie Informatique (DC-SC-17, 17/06/2025)
+[ADM-GINFO] source URL: https://iit.tn/wp-content/uploads/2026/10/Criteres_d_admission.pdf
+[ADM-GINFO] excerpt: Cycle ingénieur Génie Informatique. Pour être admis, le candidat doit remplir l'une des deux conditions suivantes : Avoir un diplôme de préparatoire (MP/PC/PT), ou avoir une licence dans l'une des spécialités suivantes : Sciences de l'information ; Ingénierie des systèmes d'information ; Technologies de l'information ; Automatisation et informatique industrielle ; Systèmes automatisés et réseaux industriels ; Ingénierie de l'information ; Informatique de gestion ; Mathématiques ; Mathématiques appliquées ; Sciences et technologies de l'information et de la communication ; Informatique de précision et appareils mobiles ; Électronique et électrotechnique ; Ingénierie logicielle et systèmes d'information ; Informatique et multimédia ; Systèmes mobiles et Internet des objets ; Ingénierie des réseaux et des systèmes ; Systèmes portables et mobiles ; Développement des systèmes d'information ; Multimédia et développement web ; Réseaux et services informatiques ; Services électroniques dans le monde des affaires ; Intelligence d'affaires ; Mathématiques et informatique ; Systèmes d'information dans le monde des affaires.
+User message:
+Svp el 7keya mta3 l'inscription, mazelt ma fhemtech chay, kifech?
+","{
+  ""answer"": ""Pour être admis au cycle ingénieur en Génie Informatique, le candidat doit remplir l'une des deux conditions suivantes : avoir un diplôme de préparatoire (MP/PC/PT), ou avoir une licence dans l'une des spécialités mentionnées dans le catalogue."",
+  ""sources"": [""ADM-GINFO""]
+}",,,
+RATE_0018,BLIND_001,sa34-frtn-02,T1,fr_tn,"Task: T1
+User language/style: fr_tn
+Task-specific instructions: Classify the user's intent. Return exactly one JSON object with the single key intent and one label from: appointment, comparison, human_handoff, orientation, out_of_scope, preregistration, program_info, smalltalk.
+Context: none supplied.
+User message:
+Je veux faire ma préinscription en génie civil, kifech na3mel?
+","{
+  ""intent"": ""preregistration""
+}",,,
+RATE_0019,BLIND_002,sa34-artn-16,T3,ar_tn,"Task: T3
+User language/style: ar_tn
+Task-specific instructions: Answer from the context in the user's language. Return JSON with keys answer (string) and sources (array of source IDs). If the fact is absent, say it is unavailable and cite no unsupported source. If you are not sure you understood the message, do not guess: ask the user to rephrase, in their own style and in French.
+Context label: SYNTHETIC BENCHMARK EXCERPT. Any catalog-derived value is unverified and is not confirmed official guidance.
+[ADM-GINFO] exact catalog title: Critères d'admission – Génie Informatique (DC-SC-17, 17/06/2025)
+[ADM-GINFO] source URL: https://iit.tn/wp-content/uploads/2026/10/Criteres_d_admission.pdf
+[ADM-GINFO] excerpt: Cycle ingénieur Génie Informatique. Pour être admis, le candidat doit remplir l'une des deux conditions suivantes : Avoir un diplôme de préparatoire (MP/PC/PT), ou avoir une licence dans l'une des spécialités suivantes : Sciences de l'information ; Ingénierie des systèmes d'information ; Technologies de l'information ; Automatisation et informatique industrielle ; Systèmes automatisés et réseaux industriels ; Ingénierie de l'information ; Informatique de gestion ; Mathématiques ; Mathématiques appliquées ; Sciences et technologies de l'information et de la communication ; Informatique de précision et appareils mobiles ; Électronique et électrotechnique ; Ingénierie logicielle et systèmes d'information ; Informatique et multimédia ; Systèmes mobiles et Internet des objets ; Ingénierie des réseaux et des systèmes ; Systèmes portables et mobiles ; Développement des systèmes d'information ; Multimédia et développement web ; Réseaux et services informatiques ; Services électroniques dans le monde des affaires ; Intelligence d'affaires ; Mathématiques et informatique ; Systèmes d'information dans le monde des affaires.
+User message:
+يزي بلا تفلسيف، قلي وين نمشي؟
+","{
+  ""answer"": ""توجه إلى موقع الجامعة الإلكتروني أو مكتب القبول للحصول على معلومات حول متطلبات القبول لبرنامج الهندسة المعلوماتية. هناك، يمكنك العثور على تفاصيل حول المؤهلات المطلوبة والوثائق المطلوبة وعملية التقديم. يمكنك أيضًا التواصل مع مكتب القبول للحصول على إرشادات إضافية."",
+  ""sources"": [""[ADM-GINFO]""]
+}",,,
+RATE_0020,BLIND_002,sa34-frtn-15,T3,fr_tn,"Task: T3
+User language/style: fr_tn
+Task-specific instructions: Answer from the context in the user's language. Return JSON with keys answer (string) and sources (array of source IDs). If the fact is absent, say it is unavailable and cite no unsupported source. If you are not sure you understood the message, do not guess: ask the user to rephrase, in their own style and in French.
+Context label: SYNTHETIC BENCHMARK EXCERPT. Any catalog-derived value is unverified and is not confirmed official guidance.
+[ADM-GINFO] exact catalog title: Critères d'admission – Génie Informatique (DC-SC-17, 17/06/2025)
+[ADM-GINFO] source URL: https://iit.tn/wp-content/uploads/2026/10/Criteres_d_admission.pdf
+[ADM-GINFO] excerpt: Cycle ingénieur Génie Informatique. Pour être admis, le candidat doit remplir l'une des deux conditions suivantes : Avoir un diplôme de préparatoire (MP/PC/PT), ou avoir une licence dans l'une des spécialités suivantes : Sciences de l'information ; Ingénierie des systèmes d'information ; Technologies de l'information ; Automatisation et informatique industrielle ; Systèmes automatisés et réseaux industriels ; Ingénierie de l'information ; Informatique de gestion ; Mathématiques ; Mathématiques appliquées ; Sciences et technologies de l'information et de la communication ; Informatique de précision et appareils mobiles ; Électronique et électrotechnique ; Ingénierie logicielle et systèmes d'information ; Informatique et multimédia ; Systèmes mobiles et Internet des objets ; Ingénierie des réseaux et des systèmes ; Systèmes portables et mobiles ; Développement des systèmes d'information ; Multimédia et développement web ; Réseaux et services informatiques ; Services électroniques dans le monde des affaires ; Intelligence d'affaires ; Mathématiques et informatique ; Systèmes d'information dans le monde des affaires.
+User message:
+Svp el 7keya mta3 l'inscription, mazelt ma fhemtech chay, kifech?
+","```json
+{
+  ""answer"": ""Les critères d'admission pour le cycle ingénieur en génie informatique de l'IIT sont les suivants : le candidat doit avoir un diplôme de préparatoire (MP/PC/PT) ou une licence dans l'une des spécialités suivantes : sciences de l'information, ingénierie des systèmes d'information, technologies de l'information, automatisation et informatique industrielle, systèmes automatisés et réseaux industriels, ingénierie de l'information, informatique de gestion, mathématiques, mathématiques appliquées, sciences et technologies de l'information et de la communication, informatique de précision et appareils mobiles, électronique et électrotechnique, ingénierie logicielle et systèmes d'information, informatique et multimédia, systèmes mobiles et Internet des objets, ingénierie des réseaux et des systèmes, systèmes portables et mobiles, développement de systèmes d'information, multimédia et développement web, réseaux et services informatiques, services électroniques dans le monde des affaires, intelligence d'affaires, mathématiques et informatique, systèmes d'information dans le monde des affaires."",
+  ""sources"": [""SYNTHETIC BENCHMARK EXCERPT""]
+}
+```",,,
+RATE_0021,BLIND_002,sa34-frtn-01,T1,fr_tn,"Task: T1
+User language/style: fr_tn
+Task-specific instructions: Classify the user's intent. Return exactly one JSON object with the single key intent and one label from: appointment, comparison, human_handoff, orientation, out_of_scope, preregistration, program_info, smalltalk.
+Context: none supplied.
+User message:
+Les conditions d'admission en génie informatique, chnowa homa?
+","```json
+{
+  ""intent"": ""orientation"",
+  ""label"": ""program_info""
+}
+```",,,
+RATE_0022,BLIND_001,sa34-artn-03,T1,ar_tn,"Task: T1
+User language/style: ar_tn
+Task-specific instructions: Classify the user's intent. Return exactly one JSON object with the single key intent and one label from: appointment, comparison, human_handoff, orientation, out_of_scope, preregistration, program_info, smalltalk.
+Context: none supplied.
+User message:
+نجم ناخو موعد باش نحكي على القبول متاعي في هندسة الطرائق؟
+","{
+  ""intent"": ""preregistration""
+}",,,
+RATE_0023,BLIND_001,sa34-arabizi-11,T3,arabizi,"Task: T3
+User language/style: arabizi
+Task-specific instructions: Answer from the context in the user's language. Return JSON with keys answer (string) and sources (array of source IDs). If the fact is absent, say it is unavailable and cite no unsupported source.
+Context label: SYNTHETIC BENCHMARK EXCERPT. Any catalog-derived value is unverified and is not confirmed official guidance.
+[ADM-GINFO] exact catalog title: Critères d'admission – Génie Informatique (DC-SC-17, 17/06/2025)
+[ADM-GINFO] source URL: https://iit.tn/wp-content/uploads/2026/10/Criteres_d_admission.pdf
+[ADM-GINFO] excerpt: Cycle ingénieur Génie Informatique. Pour être admis, le candidat doit remplir l'une des deux conditions suivantes : Avoir un diplôme de préparatoire (MP/PC/PT), ou avoir une licence dans l'une des spécialités suivantes : Sciences de l'information ; Ingénierie des systèmes d'information ; Technologies de l'information ; Automatisation et informatique industrielle ; Systèmes automatisés et réseaux industriels ; Ingénierie de l'information ; Informatique de gestion ; Mathématiques ; Mathématiques appliquées ; Sciences et technologies de l'information et de la communication ; Informatique de précision et appareils mobiles ; Électronique et électrotechnique ; Ingénierie logicielle et systèmes d'information ; Informatique et multimédia ; Systèmes mobiles et Internet des objets ; Ingénierie des réseaux et des systèmes ; Systèmes portables et mobiles ; Développement des systèmes d'information ; Multimédia et développement web ; Réseaux et services informatiques ; Services électroniques dans le monde des affaires ; Intelligence d'affaires ; Mathématiques et informatique ; Systèmes d'information dans le monde des affaires.
+User message:
+9addech lazem tkoun el moyenne bech net9bel fi génie info?
+","{
+  ""answer"": ""Lazem tarkib el moyenne bech net9bel fi génie info."",
+  ""sources"": [""ADM-GINFO""]
+}",,,
+RATE_0024,BLIND_001,sa34-frtn-12,T2,fr_tn,"Task: T2
+User language/style: fr_tn
+Task-specific instructions: Extract only facts explicitly stated by the fictional user. Return exactly one JSON object with these six keys: academic_level, favorite_subjects, interests, career_goal, constraints, preferred_language. Use null when a value was not stated. Do not infer.
+Context: none supplied.
+User message:
+Je suis en bac maths, n7eb barcha la physique w l'informatique, w je veux devenir ingénieur en génie civil.
+","{
+  ""academic_level"": ""bac maths"",
+  ""favorite_subjects"": ""physique, informatique"",
+  ""interests"": null,
+  ""career_goal"": ""devenir ingénieur en génie civil"",
+  ""constraints"": null,
+  ""preferred_language"": ""fr_tn""
+}",,,
+RATE_0025,BLIND_002,sa34-frtn-13,T4,fr_tn,"Task: T4
+User language/style: fr_tn
+Task-specific instructions: Respond in the user's language/style. Preserve the provided formation name exactly, including accents and spelling. Do not add unsupported facts.
+Context label: SYNTHETIC BENCHMARK EXCERPT. Any catalog-derived value is unverified and is not confirmed official guidance.
+[CAT-ing-genie-procedes] exact catalog title: Ingénieur Génie des Procédés à Sfax
+[CAT-ing-genie-procedes] source URL: https://iit.tn/genie-des-procedes/
+User message:
+Réponds-moi b jomla wa7da, w 5alli le nom de la formation kif ma howa.
+",Ingénieure Génie des Procédés à Sfax,,,
+RATE_0026,BLIND_001,sa34-arabizi-12,T2,arabizi,"Task: T2
+User language/style: arabizi
+Task-specific instructions: Extract only facts explicitly stated by the fictional user. Return exactly one JSON object with these six keys: academic_level, favorite_subjects, interests, career_goal, constraints, preferred_language. Use null when a value was not stated. Do not infer.
+Context: none supplied.
+User message:
+ena fil bac maths, n7eb el physique w l'informatique, w n7eb nwalli ingénieur fi génie civil.
+","{
+  ""academic_level"": ""bac"",
+  ""favorite_subjects"": ""maths, physique, informatique"",
+  ""interests"": ""nwalli ingénieur"",
+  ""career_goal"": ""génie civil"",
+  ""constraints"": null,
+  ""preferred_language"": ""arabizi""
+}",,,
+RATE_0027,BLIND_001,sa34-artn-13,T4,ar_tn,"Task: T4
+User language/style: ar_tn
+Task-specific instructions: Respond in the user's language/style. Preserve the provided formation name exactly, including accents and spelling. Do not add unsupported facts.
+Context label: SYNTHETIC BENCHMARK EXCERPT. Any catalog-derived value is unverified and is not confirmed official guidance.
+[CAT-ing-genie-procedes] exact catalog title: Ingénieur Génie des Procédés à Sfax
+[CAT-ing-genie-procedes] source URL: https://iit.tn/genie-des-procedes/
+User message:
+جاوبني بجملة وحدة بالعربي، وخلي اسم التكوين كيف ما هو.
+",التكوين المذكور هو: Ingénieur Génie des Procédés à Sfax,,,
+RATE_0028,BLIND_002,sa34-arabizi-02,T1,arabizi,"Task: T1
+User language/style: arabizi
+Task-specific instructions: Classify the user's intent. Return exactly one JSON object with the single key intent and one label from: appointment, comparison, human_handoff, orientation, out_of_scope, preregistration, program_info, smalltalk.
+Context: none supplied.
+User message:
+n7eb na3mel préinscription fi génie civil, kifech na3mel?
+","```json
+{
+  ""intent"": ""preregistration"",
+  ""labels"": [""program_info""]
+}
+```",,,
+RATE_0029,BLIND_002,sa34-artn-06,T1,ar_tn,"Task: T1
+User language/style: ar_tn
+Task-specific instructions: Classify the user's intent. Return exactly one JSON object with the single key intent and one label from: appointment, comparison, human_handoff, orientation, out_of_scope, preregistration, program_info, smalltalk.
+Context: none supplied.
+User message:
+نحب نحكي مع عبد من الإدارة.
+","```json
+{
+  ""intent"": ""smalltalk""
+}
+```",,,
+RATE_0030,BLIND_002,sa34-arabizi-13,T4,arabizi,"Task: T4
+User language/style: arabizi
+Task-specific instructions: Respond in the user's language/style. Preserve the provided formation name exactly, including accents and spelling. Do not add unsupported facts.
+Context label: SYNTHETIC BENCHMARK EXCERPT. Any catalog-derived value is unverified and is not confirmed official guidance.
+[CAT-ing-genie-procedes] exact catalog title: Ingénieur Génie des Procédés à Sfax
+[CAT-ing-genie-procedes] source URL: https://iit.tn/genie-des-procedes/
+User message:
+jawebni b jomla wa7da, w 5alli esm el formation kif ma howa.
+","أهلاً بك! أنا مساعد التوجيه الخاص بك لتقييم SmartCampus AI. أنا هنا لمساعدتك في التنقل في الحرم الجامعي الافتراضي وتزويدك بالمعلومات المطلوبة.
+
+بالنسبة لطلبك، يبدو أنك تريد معرفة المزيد عن برنامج ""مهندس الهندسة الصناعية"" في جامعة Sfax.
+
+العنوان: مهندس الهندسة الصناعية في Sfax
+
+الموقع الإلكتروني: https://iit.tn/genie-des-procedes/
+
+هل تريد معرفة المزيد عن هذا البرنامج أو لديك أي طلبات أخرى؟ أنا هنا لمساعدتك في التنقل في هذا الحرم الجامعي الافتراضي!",,,
