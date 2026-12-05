@@ -42,3 +42,33 @@ class VisitorMessageResponse(BaseModel):
 class VisitorMessageAdded(BaseModel):
     message: VisitorMessageResponse
     messages_remaining: int
+
+
+# --- SA-37: chat bound to the visitor session memory ----------------------
+
+# Same bound as the generic /api/v1/chat endpoint (LLM input budget).
+VISITOR_CHAT_MAX_LENGTH = 2000
+
+
+class VisitorChatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(min_length=1, max_length=VISITOR_CHAT_MAX_LENGTH)
+    language_hint: Literal["fr", "ar-tn", "arabizi"] | None = None
+
+    @field_validator("message")
+    @classmethod
+    def message_must_not_be_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Message cannot be blank.")
+        return value
+
+
+class VisitorChatResponse(BaseModel):
+    user_message: VisitorMessageResponse
+    assistant_message: VisitorMessageResponse
+    messages_remaining: int
+    model: str
+    request_id: str
+    # No RAG yet: replies are not grounded in official documents.
+    grounded: Literal[False] = False
