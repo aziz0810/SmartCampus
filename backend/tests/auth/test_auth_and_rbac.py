@@ -272,8 +272,7 @@ def test_visitors_keep_free_access_to_visitor_sessions_and_chat(client) -> None:
     fake_service = ChatService(
         provider=_FakeProvider(),
         system_prompt="system",
-        primary_model="qwen3:8b",
-        fallback_model="aya",
+        model="qwen3:8b",
         temperature=0.2,
         max_output_tokens=256,
         keep_alive="10m",

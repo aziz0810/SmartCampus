@@ -76,8 +76,7 @@ def make_client(db):
         service = ChatService(
             provider=provider,
             system_prompt=SYSTEM_PROMPT,
-            primary_model="qwen3:8b",
-            fallback_model=None,
+            model="qwen3:8b",
             temperature=0.2,
             max_output_tokens=512,
             keep_alive="10m",

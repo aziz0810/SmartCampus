@@ -1,4 +1,4 @@
-"""SA-34 analysis: dialect understanding vs French, error tags and fallback rate.
+"""SA-34 analysis: dialect understanding vs French, error tags and clarification rate.
 
 After a benchmark run on the SA-34 dataset (see models_sa34.yaml), run from the
 repository root:
@@ -7,7 +7,7 @@ repository root:
 
 It writes, next to the run's raw_runs.jsonl:
 - sa34_analysis.md: success per model x style x task, the SA-33 French
-  baseline for the same task, the fallback rate and the automatic error tags;
+  baseline for the same task, clarification rate and automatic error tags;
 - sa34_error_review.csv: every failed answer with its automatic tags and two
   empty columns (manual_category, comment) for the native-speaker review.
 
@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import re
 from collections import Counter, defaultdict
@@ -28,7 +29,7 @@ from eval.llm_comparison.config import PACKAGE_ROOT
 from eval.llm_comparison.dataset.loader import load_jsonl
 from eval.llm_comparison.scoring import parse_json_object, score_record
 
-DEFAULT_DATASET = PACKAGE_ROOT / "dataset" / "sa34_dialect.jsonl"
+DEFAULT_DATASET = PACKAGE_ROOT / "dataset" / "sa34_dialect_balanced.jsonl"
 DEFAULT_RESULTS_DIR = PACKAGE_ROOT / "results" / "sa34"
 DEFAULT_BASELINE = PACKAGE_ROOT / "results" / "summary.csv"
 STYLES = ("ar_tn", "arabizi", "fr_tn")
@@ -172,6 +173,37 @@ def _pct(value: float | None) -> str:
     return "n/a" if value is None else f"{value:.0%}"
 
 
+def _latest_compatible_rows(raw_rows: list[dict[str, Any]], dataset_path: Path, results_dir: Path) -> list[dict[str, Any]]:
+    """Keep only rows for the active dataset and its latest recorded prompt/model versions."""
+    if not raw_rows:
+        return []
+    dataset_hash = hashlib.sha256(dataset_path.read_bytes()).hexdigest()
+    metadata_path = results_dir / "run_metadata.json"
+    try:
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return [row for row in raw_rows if row.get("dataset_hash") == dataset_hash]
+    run = next(
+        (entry for entry in reversed(metadata.get("runs", [])) if entry.get("dataset_hash") == dataset_hash),
+        None,
+    )
+    if run is None:
+        return [row for row in raw_rows if row.get("dataset_hash") == dataset_hash]
+    prompt_hash = run.get("prompt_hash")
+    signatures = {
+        model_id: status.get("model_signature")
+        for model_id, status in run.get("model_status", {}).items()
+        if isinstance(status, dict) and status.get("model_signature")
+    }
+    return [
+        row for row in raw_rows
+        if row.get("dataset_hash") == dataset_hash
+        and row.get("prompt_hash") == prompt_hash
+        and row.get("model_id") in signatures
+        and row.get("model_signature") == signatures[row["model_id"]]
+    ]
+
+
 def render_markdown(result: dict[str, Any], baseline: dict[str, dict[str, float]]) -> str:
     means = result["means"]
     models = sorted({model for model, _, _ in means})
@@ -200,7 +232,7 @@ def render_markdown(result: dict[str, Any], baseline: dict[str, dict[str, float]
         fr_overall = _pct(sum(fr_values) / len(fr_values)) if fr_values else "n/a"
         lines.append("| **Average** | " + " | ".join([fr_overall, *overall]) + " |")
         fallback = [_pct(means.get((model, s, "FALLBACK"))) for s in STYLES]
-        lines += ["", "Fallback (asks to rephrase on vague or garbled messages): "
+        lines += ["", "Clarification on vague or garbled messages (asks to rephrase): "
                   + ", ".join(f"{STYLE_LABELS[s]} {v}" for s, v in zip(STYLES, fallback)), ""]
         lines += ["| Error tag | " + " | ".join(STYLE_LABELS[s] for s in STYLES) + " |",
                   "| --- |" + " --- |" * len(STYLES)]
@@ -233,6 +265,7 @@ def main(argv: list[str] | None = None) -> None:
 
     raw_path = args.results_dir / "raw_runs.jsonl"
     raw_rows = [json.loads(line) for line in raw_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    raw_rows = _latest_compatible_rows(raw_rows, args.dataset, args.results_dir)
     result = analyse(raw_rows, load_jsonl(args.dataset))
     markdown = render_markdown(result, french_baseline(args.baseline))
     (args.results_dir / "sa34_analysis.md").write_text(markdown, encoding="utf-8")

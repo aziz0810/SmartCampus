@@ -1,15 +1,13 @@
 # SA-36: FastAPI to Ollama chat
 
-The API routes a stateless chat request to the configured Ollama models. Qwen is
-the provisional primary and Aya is the failover target. One request returns one
-model reply; both models are not run in parallel. Final model selection remains
-with SA-34.
+The API sends stateless chat requests to one local Ollama model: Qwen3 8B
+(`qwen3:8b`). It does not route or fail over to another model. Provider errors
+return the API's typed error response.
 
 ```mermaid
 flowchart LR
     U[User] --> R[FastAPI router]
-    R -->|primary| Q[Qwen 3]
-    R -. availability or server failure .-> A[Aya]
+    R --> Q[Qwen3 8B]
 ```
 
 The provider is configured by environment variables. The application does not
@@ -17,13 +15,10 @@ download models. In PowerShell, pull the selected tags yourself when ready:
 
 ```powershell
 ollama pull qwen3:8b
-ollama pull aya
 ```
 
-The local Ollama server observed during implementation was version `0.40.18`.
-It did not list either requested tag at that time, so `/health/llm` reports
-unavailable until at least one configured model has been installed. The
-configured Qwen tag sends Ollama's documented [`think: false` option](https://github.com/ollama/ollama/blob/main/docs/capabilities/thinking.mdx)
+`/health/llm` reports unavailable until the configured Qwen model is installed
+and Ollama is reachable. The Qwen tag sends Ollama's documented [`think: false` option](https://github.com/ollama/ollama/blob/main/docs/capabilities/thinking.mdx)
 on `/api/chat`; returned `<think>...</think>` blocks are removed before any
 reply is returned to the caller.
 
@@ -35,8 +30,7 @@ Copy `.env.example` to `.env` only if `.env` does not already exist. Keep
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `LLM_PROVIDER` | `ollama` | Provider implementation. |
-| `LLM_MODEL` | `qwen3:8b` | Primary model; provisional until SA-34. |
-| `LLM_FALLBACK_MODEL` | `aya` | Used for primary connection/server failures or a missing primary model. |
+| `LLM_MODEL` | `qwen3:8b` | The only model used by this backend. |
 | `LLM_BASE_URL` | `http://localhost:11434` | Ollama base URL. `OLLAMA_BASE_URL` remains accepted for compatibility. |
 | `LLM_CONNECT_TIMEOUT_SECONDS` | `5` | Connect timeout. |
 | `LLM_TIMEOUT_SECONDS` | `120` | Total timeout for one model call. A timeout is not retried or failed over. |
@@ -47,7 +41,7 @@ Copy `.env.example` to `.env` only if `.env` does not already exist. Keep
 | `LLM_CONCURRENCY_LIMIT` | `2` | Maximum simultaneous model calls. |
 | `LLM_QUEUE_TIMEOUT_SECONDS` | `2` | Maximum time a request waits for a model slot. |
 | `LLM_RATE_LIMIT_PER_MINUTE` | `0` | In-memory per-client limit; zero disables it for local development. |
-| `LLM_WARMUP_ON_STARTUP` | `false` | Optionally load the primary model at startup. |
+| `LLM_WARMUP_ON_STARTUP` | `false` | Optionally load the selected model at startup. |
 | `API_ACCESS_TOKEN` | empty | Optional temporary `X-API-Key`; must be at least 32 characters when set and is required outside development. |
 | `LLM_API_KEY` | empty | Reserved secret setting; Ollama does not need a key. |
 | `LOG_LLM_CONTENT` | `false` | Enable content logs only in development/test. Keep disabled outside local debugging. |
@@ -76,8 +70,8 @@ needs the project's authentication ticket or a server-side proxy.
 64 KiB. The client cannot supply a system or tool message. Optional
 `language_hint` is `fr`, `ar-tn`, or `arabizi`.
 
-Successful responses include `reply`, the actual `model` used (which may be
-Aya after failover), `provider`, `request_id`, `latency_ms`, token usage, and
+Successful responses include `reply`, the configured `model`, `provider`,
+`request_id`, `latency_ms`, token usage, and
 `grounded: false`. No conversation is persisted by this endpoint.
 
 All chat errors use this shape, and `X-Request-ID` is returned on success and
@@ -105,17 +99,15 @@ error responses:
 
 Provider failures are mapped to fixed public messages. Upstream response bodies,
 exception strings, headers, URL credentials, user messages, and model replies
-are not included in error responses or normal logs. The only retry is one short
-retry for connection failures or 5xx responses; then the router can use Aya.
-Timeouts, malformed replies, and other upstream 4xx errors do not trigger
-retries or failover. A missing configured model is treated as unavailable and
-can use the fallback.
+are not included in error responses or normal logs. The service uses only
+`qwen3:8b`. It retries a connection failure or upstream 5xx response once;
+timeouts, malformed replies, and upstream 4xx errors do not trigger retries.
+If Qwen is missing or unavailable, chat returns a safe 503 response.
 
 ### `GET /health/llm`
 
-Checks the Ollama tags endpoint and confirms that the primary model or fallback
-is installed. It does not generate text. It returns `200` with the available
-model, or a safe `503` error.
+Checks the Ollama tags endpoint and confirms that `qwen3:8b` is installed. It
+does not generate text. It returns `200` with `qwen3:8b`, or a safe `503` error.
 
 ## Security and operational notes
 

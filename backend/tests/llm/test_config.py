@@ -17,11 +17,10 @@ def _settings(**values):
     )
 
 
-def test_model_router_defaults_and_secrets_are_configurable():
+def test_single_model_defaults_and_secrets_are_configurable():
     config = _settings()
     assert config.llm_provider == "ollama"
     assert config.llm_model == "qwen3:8b"
-    assert config.llm_fallback_model == "aya"
     assert config.llm_max_output_tokens == 512
     assert config.llm_timeout_seconds == 120
     assert config.api_access_token is None
@@ -46,11 +45,11 @@ def test_content_logging_cannot_be_enabled_outside_development_or_test():
     assert _settings(log_llm_content=True).log_llm_content is True
 
 
-def test_factory_loads_versioned_orientation_prompt_and_router_models():
+def test_factory_loads_versioned_orientation_prompt_and_selected_model():
     async def run():
         service = create_chat_service(_settings())
         try:
-            assert service.model_chain == ("qwen3:8b", "aya")
+            assert service.model == "qwen3:8b"
             assert "You do not currently have access to official IIT or ISB documents." in service.system_prompt
         finally:
             await service.provider.close()

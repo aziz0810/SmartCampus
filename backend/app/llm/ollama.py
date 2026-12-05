@@ -78,22 +78,21 @@ class OllamaChatProvider:
             payload = response.json()
         except ValueError:
             if response.status_code == 404 and path == "/api/tags":
-                raise LLMUnavailableError(fallback_allowed=False) from None
+                raise LLMUnavailableError() from None
             if response.is_error:
                 raise LLMBadResponseError() from None
             raise LLMBadResponseError() from None
 
         if response.status_code == 404:
-            # Only a missing model on /api/chat is eligible for failover. A
-            # missing API route is a provider contract error, not a model outage.
+            # A missing model is an unavailable service; this backend uses one model.
             upstream_error = payload.get("error")
             if path == "/api/chat" and isinstance(upstream_error, str) and "not found" in upstream_error.lower():
                 raise LLMUnavailableError()
             if path == "/api/tags":
-                raise LLMUnavailableError(fallback_allowed=False)
+                raise LLMUnavailableError()
             raise LLMBadResponseError()
         if response.status_code == 429:
-            raise LLMUnavailableError(fallback_allowed=False)
+            raise LLMUnavailableError()
         if response.status_code >= 400:
             raise LLMBadResponseError()
         if not isinstance(payload, dict):

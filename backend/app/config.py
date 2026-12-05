@@ -27,9 +27,8 @@ class Settings(BaseSettings):
     jwt_access_token_ttl_minutes: int = Field(default=30, gt=0, le=1440)
     refresh_token_ttl_days: int = Field(default=7, gt=0, le=90)
     llm_provider: Literal["ollama"] = "ollama"
-    # Development default from SA-33; SA-34 owns final model selection.
+    # Selected local model for the SmartCampus pilot.
     llm_model: str = Field(default="qwen3:8b", min_length=1, max_length=120)
-    llm_fallback_model: str = Field(default="aya", min_length=1, max_length=120)
     llm_base_url: str = Field(
         default="http://localhost:11434",
         validation_alias=AliasChoices("LLM_BASE_URL", "OLLAMA_BASE_URL"),
