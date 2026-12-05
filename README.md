@@ -152,6 +152,36 @@ du visiteur, envoie au LLM les derniers messages de la mémoire temporaire comme
 historique, puis enregistre la réponse. Si le modèle est indisponible, le
 message du visiteur reste enregistré (503) et peut être renvoyé.
 
+## Préinscriptions, équivalences et rendez-vous (SA-70/71/72/74/75)
+
+Toutes les routes sont sous `/api/v1`. Un candidat ne voit que ses propres
+dossiers (404 sinon) ; un responsable a besoin d’une permission sur
+l’établissement concerné (403 sinon). Chaque changement d’état est historisé
+(`request_status_history`).
+
+| Route | Qui | Rôle |
+|---|---|---|
+| `POST /preregistrations` · `POST /equivalences` | C | Créer un brouillon (409 si un dossier actif existe) |
+| `GET /preregistrations` · `GET /equivalences` (`?status=`) | C, R | Lister ses dossiers / ceux de son établissement |
+| `POST /{type}/{id}/submit` `{"consent": true}` | C | Soumettre avec consentement (une équivalence incomplète est resoumise) |
+| `POST /{type}/{id}/transitions` `{"to_status", "reason"}` | R | Faire avancer le dossier ; refus et décisions motivés |
+| `POST /preregistrations/{id}/withdraw` | C | Abandonner |
+| `PUT /equivalences/{id}/courses` | C | Déclarer les cours suivis (brouillon ou incomplet) |
+| `POST /equivalences/{id}/analysis` `{"program_id"}` · `GET …/analysis` | C, R | Comparer les matières et produire le rapport |
+| `POST /slots` · `GET /slots` | R (entretien) · C, R | Ouvrir / voir les créneaux |
+| `POST /appointments` · `GET /appointments` | C, R | Réserver (candidat) ou proposer (responsable) |
+| `PATCH /appointments/{id}` `{"action"}` | C, R | `confirm`, `cancel` (C, R) ; `done`, `absent` (R) |
+
+**Analyse d’équivalence.** Pour une entrée en année N, les matières
+obligatoires des semestres 1 à 2(N−1) du programme visé sont comparées aux
+cours déclarés (intitulés sans accents ni mots vides, appariement un à un).
+Une matière est *validée* si l’intitulé est proche (similarité ≥ 0,6), la
+note ≥ 10/20 et les crédits ≥ 75 % ; *partielle* si l’intitulé correspond
+mais pas la note ou les crédits ; *non couverte* sinon. La couverture des
+crédits donne une **proposition** (≥ 85 % : ACCEPTEE, ≥ 40 % : PARTIELLE,
+sinon REFUSEE). La décision reste humaine : elle exige une analyse existante
+et un motif, et le responsable peut s’écarter de la proposition.
+
 ## Intégration continue (GitHub Actions)
 
 Le workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) s’exécute à

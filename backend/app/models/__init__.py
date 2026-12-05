@@ -31,6 +31,7 @@ from app.models.documents import (
     DocumentSyncJob,
     DocumentVersion,
 )
+from app.models.equivalence import EquivalenceAnalysis, EquivalenceCourse
 from app.models.identity import AppUser, AuthRefreshToken, Role
 from app.models.visitor import VisitorMessage, VisitorSession
 
@@ -49,6 +50,8 @@ __all__ = [
     "DocumentEvent",
     "DocumentSyncJob",
     "DocumentVersion",
+    "EquivalenceAnalysis",
+    "EquivalenceCourse",
     "EquivalenceRequest",
     "Formation",
     "FormationPrerequisite",
