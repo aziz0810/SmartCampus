@@ -45,8 +45,10 @@ T1_INSTRUCTION = (
 )
 T2_INSTRUCTION = (
     "Extract only facts explicitly stated by the fictional user. Return exactly one JSON object "
-    "with these six keys: academic_level, favorite_subjects, interests, career_goal, "
-    "constraints, preferred_language. Use null when a value was not stated. Do not infer."
+    "with exactly these six keys and types: academic_level (string or null), "
+    "favorite_subjects (array of strings or null), interests (array of strings or null), "
+    "career_goal (string or null), constraints (array of strings or null), and "
+    "preferred_language (string or null). Use null when a value was not stated. Do not infer."
 )
 T3_INSTRUCTION = (
     "Answer from the context in the user's language. Return JSON with keys answer (string) "

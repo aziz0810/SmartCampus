@@ -17,8 +17,7 @@ def create_chat_service(config: Settings = settings) -> ChatService:
     return ChatService(
         provider=provider,
         system_prompt=system_prompt,
-        primary_model=config.llm_model,
-        fallback_model=config.llm_fallback_model,
+        model=config.llm_model,
         temperature=config.llm_temperature,
         max_output_tokens=config.llm_max_output_tokens,
         keep_alive=config.llm_keep_alive,

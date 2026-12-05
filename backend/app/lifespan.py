@@ -34,14 +34,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if settings.llm_warmup_on_startup:
             try:
                 await chat_service.provider.warmup(
-                    model=chat_service.primary_model,
+                    model=chat_service.model,
                     keep_alive=chat_service.keep_alive,
                 )
             except LLMError:
                 logger.warning(json.dumps({
                     "event": "llm_warmup_failed",
                     "provider": settings.llm_provider,
-                    "model": chat_service.primary_model,
+                    "model": chat_service.model,
                 }, separators=(",", ":")))
         yield
     finally:

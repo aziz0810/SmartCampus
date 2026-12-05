@@ -1,7 +1,7 @@
-# SA-34: dialect evaluation of the SA-36 primary and fallback models.
+# SA-34: single-model dialect validation for the selected backend model.
 # Same benchmark settings as models.yaml (SA-33) so results stay comparable.
 # Run:  python -m eval.llm_comparison.run --models models_sa34.yaml \
-#         --dataset dataset/sa34_dialect.jsonl --results-dir eval/llm_comparison/results/sa34
+#         --dataset dataset/sa34_dialect_balanced.jsonl --results-dir eval/llm_comparison/results/sa34
 benchmark:
   repeats: 2
   temperature: 0
@@ -19,17 +19,10 @@ benchmark:
     reliability: 0.2
 
 models:
-  # Same tag as the SA-33 run (qwen3:latest is the 8B model, LLM_MODEL=qwen3:8b).
+  # Backend-selected tag; its digest matches the prior qwen3:latest run.
   - id: qwen3-8b
     provider: ollama
-    tag: qwen3:latest
+    tag: qwen3:8b
     license: Apache-2.0
     model_card_url: https://ollama.com/library/qwen3
-    enabled: true
-  # LLM_FALLBACK_MODEL=aya (8B). Not part of the SA-33 run.
-  - id: aya-8b
-    provider: ollama
-    tag: aya
-    license: CC-BY-NC-4.0
-    model_card_url: https://ollama.com/library/aya
     enabled: true

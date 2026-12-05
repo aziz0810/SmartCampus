@@ -33,6 +33,7 @@ PROFILE_SCHEMA = {
     },
 }
 PROFILE_VALIDATOR = Draft202012Validator(PROFILE_SCHEMA)
+JSON_FENCE = re.compile(r"\A\s*```(?:json)?[ \t]*\r?\n(.*?)\r?\n```\s*\Z", re.IGNORECASE | re.DOTALL)
 
 
 def normalize_text(value: str) -> str:
@@ -42,8 +43,14 @@ def normalize_text(value: str) -> str:
 
 
 def parse_json_object(text: str) -> dict[str, Any] | None:
+    if not isinstance(text, str):
+        return None
+    candidate = text.strip()
+    fenced = JSON_FENCE.fullmatch(candidate)
+    if fenced:
+        candidate = fenced.group(1).strip()
     try:
-        value = json.loads(text)
+        value = json.loads(candidate)
     except (json.JSONDecodeError, TypeError):
         return None
     return value if isinstance(value, dict) else None
@@ -298,9 +305,13 @@ def build_summary(
     if frame.empty:
         return frame
     overall = frame[(frame["task_type"] == "ALL") & (frame["language_style"] == "ALL")]
+    provider_model_counts = overall.groupby("provider")["model_id"].nunique().to_dict()
     provider_min_latency = overall.groupby("provider")["p50_latency_s"].min().to_dict()
     provider_max_cost = overall.groupby("provider")["cost_usd_per_1000_requests"].max().to_dict()
     for index, row in overall.iterrows():
+        # Relative scores have no meaning with only one candidate per provider.
+        if provider_model_counts.get(row["provider"], 0) < 2:
+            continue
         latency = row["p50_latency_s"]
         min_latency = provider_min_latency.get(row["provider"])
         if pd.notna(latency) and latency > 0 and pd.notna(min_latency):

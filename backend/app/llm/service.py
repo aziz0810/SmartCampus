@@ -28,8 +28,7 @@ class ChatService:
         *,
         provider: ChatProvider,
         system_prompt: str,
-        primary_model: str,
-        fallback_model: str | None,
+        model: str,
         temperature: float,
         max_output_tokens: int,
         keep_alive: str,
@@ -41,8 +40,7 @@ class ChatService:
     ) -> None:
         self.provider = provider
         self.system_prompt = system_prompt.strip()
-        self.primary_model = primary_model
-        self.fallback_model = fallback_model if fallback_model != primary_model else None
+        self.model = model
         self.temperature = temperature
         self.max_output_tokens = max_output_tokens
         self.keep_alive = keep_alive
@@ -52,10 +50,6 @@ class ChatService:
         self._slots = asyncio.Semaphore(concurrency_limit)
         self._rate_limit_per_minute = rate_limit_per_minute
         self._requests_by_client: dict[str, deque[float]] = {}
-
-    @property
-    def model_chain(self) -> tuple[str, ...]:
-        return (self.primary_model, self.fallback_model) if self.fallback_model else (self.primary_model,)
 
     def build_messages(
         self,
@@ -87,33 +81,16 @@ class ChatService:
             raise LLMRateLimitError() from None
 
         try:
-            unavailable: LLMUnavailableError | None = None
-            for model in self.model_chain:
-                try:
-                    response = await self._chat_model(model, messages)
-                    answer = _strip_thinking(response.text)
-                    if not answer:
-                        raise LLMBadResponseError()
-                    return ChatReply(
-                        text=answer,
-                        model=model,
-                        provider="ollama",
-                        usage=response.usage,
-                    )
-                except LLMTimeoutError:
-                    # Do not double a caller's wait with a retry or fallback.
-                    raise
-                except LLMBadResponseError:
-                    # Malformed/empty output is a model response error, not an
-                    # availability signal. Do not hide it by silently switching.
-                    raise
-                except LLMUnavailableError as exc:
-                    unavailable = exc
-                    if not exc.fallback_allowed:
-                        raise
-                    if model == self.model_chain[-1]:
-                        raise
-            raise unavailable or LLMUnavailableError()
+            response = await self._chat_model(self.model, messages)
+            answer = _strip_thinking(response.text)
+            if not answer:
+                raise LLMBadResponseError()
+            return ChatReply(
+                text=answer,
+                model=self.model,
+                provider="ollama",
+                usage=response.usage,
+            )
         finally:
             self._slots.release()
 

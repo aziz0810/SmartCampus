@@ -49,8 +49,7 @@ def _service(provider):
     return ChatService(
         provider=provider,
         system_prompt="trusted system instructions",
-        primary_model="qwen3:8b",
-        fallback_model="aya",
+        model="qwen3:8b",
         temperature=0.2,
         max_output_tokens=512,
         keep_alive="10m",
@@ -218,13 +217,13 @@ def test_utf8_text_round_trips_without_transform(client_factory, text):
     assert provider.calls[0]["messages"][-1]["content"] == text
 
 
-def test_llm_health_checks_primary_or_fallback_model(client_factory):
-    provider = FakeProvider(available={"qwen3:8b": False, "aya": True})
+def test_llm_health_checks_only_the_configured_model(client_factory):
+    provider = FakeProvider(available={"qwen3:8b": True})
     response = client_factory(_service(provider)).get("/health/llm")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "model": "aya"}
+    assert response.json() == {"status": "ok", "model": "qwen3:8b"}
 
-    down_provider = FakeProvider(available={"qwen3:8b": False, "aya": False})
+    down_provider = FakeProvider(available={"qwen3:8b": False})
     down = client_factory(_service(down_provider)).get("/health/llm")
     assert down.status_code == 503
     assert down.json()["error"]["code"] == "llm_unavailable"

@@ -25,7 +25,9 @@ def test_ollama_stream_captures_text_usage_and_timings():
         return httpx.Response(200, content=payload, request=request)
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
-    provider = OllamaProvider("http://localhost:11434", client=client)
+    provider = OllamaProvider(
+        "http://localhost:11434", client=client, async_transport=httpx.MockTransport(handler)
+    )
     try:
         result = provider.chat(
             "phi3",
@@ -57,7 +59,9 @@ def test_qwen_think_false_is_sent_and_thinking_field_is_captured():
         return httpx.Response(200, content=payload, request=request)
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
-    provider = OllamaProvider("http://localhost:11434", client=client)
+    provider = OllamaProvider(
+        "http://localhost:11434", client=client, async_transport=httpx.MockTransport(handler)
+    )
     try:
         result = provider.chat(
             "qwen3:latest", [{"role": "user", "content": "test"}],
@@ -91,7 +95,9 @@ def test_ollama_timeout_is_returned_as_error():
         raise httpx.ReadTimeout("test timeout", request=request)
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
-    provider = OllamaProvider("http://localhost:11434", client=client)
+    provider = OllamaProvider(
+        "http://localhost:11434", client=client, async_transport=httpx.MockTransport(handler)
+    )
     try:
         result = provider.chat("phi3", [{"role": "user", "content": "test"}], {"temperature": 0, "max_output_tokens": 8})
     finally:

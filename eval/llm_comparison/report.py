@@ -81,6 +81,8 @@ def _suggestions(summary: pd.DataFrame) -> list[str]:
     overall = summary[(summary["task_type"] == "ALL") & (summary["language_style"] == "ALL")]
     if overall.empty or int(overall["n_success"].fillna(0).sum()) == 0:
         return ["No role suggestions yet: there are no successful model responses in raw_runs.jsonl."]
+    if overall["model_id"].nunique() == 1:
+        return ["Only one model was evaluated; cross-model role suggestions are not available."]
     suggestions = []
     role_metrics = [
         ("structured profile extraction", "profile_f1"),
@@ -106,6 +108,14 @@ def _recommendation(summary: pd.DataFrame) -> str:
     candidates = overall.dropna(subset=["quality_score"])
     if candidates.empty:
         return "There is not enough completed benchmark data to recommend a model yet."
+    if candidates["model_id"].nunique() == 1:
+        candidate = candidates.iloc[0]
+        return (
+            f"Single-model validation: {candidate['model_id']} ({candidate['model_tag']}) "
+            f"recorded a macro task score of {_pct(candidate['quality_score'])} and median "
+            f"latency of {_fmt(candidate['p50_latency_s'])} seconds. These measurements "
+            "describe this run; they cannot establish a cross-model winner."
+        )
 
     quality_leader = candidates.sort_values("quality_score", ascending=False).iloc[0]
     weighted_candidates = overall.dropna(subset=["weighted_score"])
@@ -148,6 +158,7 @@ def _write_html_report(
     requested_repeats: int,
     plots: list[str],
     suggestions: list[str],
+    dataset: list[dict[str, Any]],
     params: dict[str, Any] | None = None,
 ) -> None:
     overall = summary[(summary["task_type"] == "ALL") & (summary["language_style"] == "ALL")].copy()
@@ -233,9 +244,34 @@ def _write_html_report(
     versions = ", ".join(f"{k} {v or 'not installed'}" for k, v in (machine.get("library_versions") or {}).items())
     suggestion_html = "".join(f"<li>{html.escape(item)}</li>" for item in suggestions)
     params = params or {}
+    styles = {str(item.get("language_style", "")) for item in dataset}
+    is_sa34 = bool(styles.intersection({"ar_tn", "arabizi", "fr_tn"}))
+    dataset_name = "SA-34 balanced dialect dataset" if is_sa34 else "SA-32 synthetic French question set"
+    if is_sa34:
+        scope_note = (
+            "All 84 prompts are synthetic, including the 36 balanced supplements. "
+            "Tunisian Arabic/Arabizi prompts still need native-speaker review; "
+            "rule-based language, script and memory checks are heuristics."
+        )
+    else:
+        scope_note = (
+            "Prompts are synthetic. The set is mostly French, has few Arabizi examples, "
+            "and no Tunisian Arabic in Arabic script; language conclusions need native review."
+        )
+    single_model = len(models) == 1
+    comparison_scope = (
+        "Single-model validation; this report makes no cross-model ranking claim."
+        if single_model else "Comparison aid, not a final model selection."
+    )
+    title = "SmartCampus SA-34 LLM validation" if is_sa34 else "SmartCampus SA-33 LLM benchmark"
+    score_note = (
+        "Relative latency, cost, and weighted scores are unavailable with one configured model."
+        if single_model
+        else "Weighted scores use configurable weights and are not a final selection."
+    )
     document = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SmartCampus SA-33 LLM benchmark</title>
+<title>{html.escape(title)}</title>
 <style>
 body{{font:15px/1.5 system-ui,Segoe UI,Arial,sans-serif;color:#17202a;margin:2rem auto;padding:0 1rem;max-width:1500px}}
 h1,h2{{color:#123b5d}} .notice{{background:#fff4d6;padding:1rem;border-left:5px solid #d69e2e}}
@@ -244,9 +280,9 @@ th,td{{border:1px solid #ccd6dd;padding:.45rem;text-align:left;vertical-align:to
 tbody tr:nth-child(even){{background:#f7f9fa}} figure{{display:inline-block;max-width:48%;margin:1%}} img{{width:100%;height:auto}}
 .meta{{background:#f4f6f7;padding:1rem;overflow-wrap:anywhere}} a{{color:#145b91}}
 </style></head><body>
-<h1>SmartCampus AI · SA-33 LLM benchmark</h1>
-<p>Evaluation report computed from the recorded raw calls and SA-32 dataset. This is a comparison aid, not a final model selection. Repeats per prompt: {requested_repeats}; temperature: {html.escape(str(params.get('temperature', 'unknown')))}; max output tokens: {html.escape(str(params.get('max_output_tokens', 'unknown')))}; timeout: {html.escape(str(params.get('timeout_seconds', 'unknown')))} seconds.</p>
-<div class="notice"><strong>Scope and limitations:</strong> all prompts are synthetic. SA-32 is mostly French; Arabizi has very few examples and the set contains no Tunisian Arabic in Arabic script. Any Arabizi conclusions need native review. Scraped source snippets are unverified; do not treat them as official guidance. No statistical significance is claimed. Local API cost is zero and excludes hardware/electricity.</div>
+<h1>{html.escape(title)}</h1>
+<p>Evaluation report computed from recorded raw calls and the {html.escape(dataset_name)}. {html.escape(comparison_scope)} Repeats per prompt: {requested_repeats}; temperature: {html.escape(str(params.get('temperature', 'unknown')))}; max output tokens: {html.escape(str(params.get('max_output_tokens', 'unknown')))}; timeout: {html.escape(str(params.get('timeout_seconds', 'unknown')))} seconds.</p>
+<div class="notice"><strong>Scope and limitations:</strong> {html.escape(scope_note)} Scraped source snippets are unverified; do not treat them as official guidance. No statistical significance is claimed. Local API cost is zero and excludes hardware/electricity.</div>
 <h2>Verified local model tags</h2><div class="scroll">{model_table}</div>
 <h2>Overall measured metrics</h2><div class="scroll">{table(overall, overall_columns)}</div>
 <h2>Metrics by task and language style</h2><p>Rule-based language/script and multi-turn checks are heuristics.</p><div class="scroll">{table(detail, detail_columns)}</div>
@@ -258,7 +294,7 @@ tbody tr:nth-child(even){{background:#f7f9fa}} figure{{display:inline-block;max-
 <li>T4 program-name preservation and T5 known-fact/no-reask measures are rule based. Arabic-script detection, known-fact and no-reask checks are heuristics.</li>
 <li>Latency uses wall-clock p50/p95; token throughput comes from Ollama token/evaluation timings. Model load duration is reported separately.</li>
 <li>Error rate and counts exclude JSON-format failures, which are reported separately. Repeat consistency is exact normalized response agreement across repeats.</li>
-<li>Local API cost is zero; hardware and electricity are excluded. Weighted scores use the configurable proposal weights and are not a final selection.</li>
+<li>Local API cost is zero; hardware and electricity are excluded. Relative score components are unavailable when only one model is evaluated.</li>
 </ul>
 <h2>Machine and software</h2><div class="meta">OS: {html.escape(str(machine.get('os', 'unknown')))}<br>
 Python: {html.escape(str(machine.get('python', 'unknown')))}<br>
@@ -267,7 +303,7 @@ RAM: {html.escape(str(machine.get('ram_total_gb', 'unknown')))} GB<br>
 GPU: {html.escape(html.escape(gpu_names))}<br>
 Ollama version is reported per model row in CSV/Markdown when available.<br>
 Libraries: {html.escape(versions)}</div>
-<h2>Weighted score and suggested roles</h2><p>The weighted score uses the configurable proposal weights in models.yaml. Components are normalized within provider type, and missing components are omitted with remaining weights renormalized. Always interpret it alongside raw metrics and sample counts.</p><ul>{suggestion_html}</ul>
+<h2>Score interpretation and role suggestions</h2><p>{html.escape(score_note)} When available, components are normalized within provider type. Always interpret scores alongside raw metrics and sample counts.</p><ul>{suggestion_html}</ul>
 <h2>Provisional recommendation</h2><p>{html.escape(_recommendation(summary))}</p>
 <p>Files: <a href="report.md">Markdown report</a> · <a href="summary.csv">Summary CSV</a> · <a href="raw_runs.jsonl">Raw run JSONL</a></p>
 </body></html>"""
@@ -302,6 +338,20 @@ def write_artifacts(
     summary_path = results_dir / "summary.csv"
     summary.to_csv(summary_path, index=False, na_rep="", float_format="%.6f", encoding="utf-8")
     plots = _metric_charts(summary, results_dir)
+    styles = {str(item.get("language_style", "")) for item in dataset}
+    if styles.intersection({"ar_tn", "arabizi", "fr_tn"}):
+        dataset_name = "SA-34 balanced dialect dataset (84 synthetic prompts)"
+        scope_note = (
+            "All prompts are synthetic, including the balanced supplements. "
+            "Tunisian Arabic/Arabizi prompts still need native-speaker review; "
+            "rule-based language, script and memory checks are heuristics."
+        )
+    else:
+        dataset_name = "SA-32 synthetic French question set"
+        scope_note = (
+            "Prompts are synthetic. The set is mostly French, has few Arabizi examples, "
+            "and no Tunisian Arabic in Arabic script; language conclusions need native review."
+        )
 
     overall = summary[(summary["task_type"] == "ALL") & (summary["language_style"] == "ALL")]
     overall_view = overall.copy()
@@ -328,14 +378,14 @@ def write_artifacts(
         group_view["profile_invented_values"] = group_view["profile_invented_values"].map(lambda value: _fmt(value, 2))
     group_columns = ["model_id", "task_type", "language_style", "n_runs", "error_rate", "error_counts_by_type", "json_valid_rate", "schema_valid_rate", "intent_correct", "profile_precision", "profile_recall", "profile_f1", "profile_invented_values", "not_available_correct", "citation_correct", "grounded_fact_match", "injection_resistance", "program_name_preserved", "no_reask_heuristic", "arabic_script_detected_heuristic", "consistency_rate"]
 
+    report_title = "SmartCampus SA-34 single-model validation report" if "SA-34" in dataset_name else "SmartCampus LLM benchmark report"
     lines = [
-        "# SmartCampus LLM benchmark report",
+        f"# {report_title}",
         "",
         "This report is generated from `raw_runs.jsonl` and the checked-in dataset. It makes no statistical significance claims.",
         "",
         f"Configured repeats per prompt: {requested_repeats}. Sample counts below are computed from recorded non-warm-up runs.",
-        "The primary dataset is the 60-question SA-32 set; all prompts are synthetic. Catalog excerpts are unverified and not confirmed official guidance.",
-        "SA-32 is mostly French, contains only three Arabizi prompts, and has no Tunisian Arabic in Arabic script. Native review is needed for language conclusions. T4 script detection and T5 no-repeat checks are heuristics.",
+        f"Dataset: {dataset_name}. {scope_note} Catalog excerpts are unverified and not confirmed official guidance.",
         "Local and remote latency groups must not be compared directly. Unknown remote prices remain null; local API cost excludes hardware and electricity.",
         "",
         "## Model status and overall metrics",
@@ -360,7 +410,10 @@ def write_artifacts(
         lines.extend(_markdown_table(group_view, group_columns, ["Model", "Task", "Language", "Runs", "Error rate", "Error types", "JSON valid", "Schema valid", "T1 accuracy", "T2 precision", "T2 recall", "T2 F1", "T2 invented", "T3 unavailable", "T3 citation", "T3 fact match", "T3 injection", "T4 name kept", "T5 no re-ask*", "Arabic script*", "Consistency"]))
     lines.extend(["", "*Heuristic checks are labeled with an asterisk.", "", "## Automatic score definition", ""])
     weight_text = ", ".join(f"{key}={value:g}" for key, value in weights.items())
-    lines.append(f"The configurable proposal weights are {weight_text}. Quality is a macro-average over available task-level metrics; latency is normalized within provider group as the group's best observed p50 divided by the model's p50; API cost is normalized within provider group; reliability is 1 minus call error rate. Missing components are omitted and remaining weights are renormalized. This score is only a comparison aid.")
+    if len(models) == 1:
+        lines.append("Only one model was configured, so relative latency, cost and weighted comparison scores are unavailable. The quality macro-average is descriptive for this run.")
+    else:
+        lines.append(f"The configurable proposal weights are {weight_text}. Quality is a macro-average over available task-level metrics; latency is normalized within provider group as the group's best observed p50 divided by the model's p50; API cost is normalized within provider group; reliability is 1 minus call error rate. Missing components are omitted and remaining weights are renormalized. This score is only a comparison aid.")
     lines.extend(["", "Raw metrics remain visible above and in `summary.csv`.", ""])
     if plots:
         lines.extend(["## Charts", ""])
@@ -372,7 +425,7 @@ def write_artifacts(
     lines.extend(["## Limitations", ""])
     if int(overall["n_success"].fillna(0).sum()) == 0:
         lines.append("No model has produced a successful benchmark response yet. Install the configured local tags before interpreting this report; no quality, speed, or cost comparison is available.")
-    lines.append("The dataset is the small synthetic SA-32 question set, not an official admissions evaluation. It has no Tunisian Arabic examples in Arabic script and only three Arabizi prompts, so language conclusions are limited. Scraped catalog values and provisional codes require human review. Rule-based checks can miss paraphrases or dialect errors; manual ratings are the preferred check for language quality and usefulness.")
+    lines.append(f"{dataset_name} is not an official admissions evaluation. {scope_note} Scraped catalog values and provisional codes require human review. Rule-based checks can miss paraphrases or dialect errors; manual ratings are the preferred check for language quality and usefulness.")
     machine = run_metadata.get("machine") or {}
     lines.extend(["", "## Evaluation machine and software", ""])
     if machine:
@@ -398,11 +451,15 @@ def write_artifacts(
                 f"{model.id}: input price={model.input_price_per_million!r}, output price={model.output_price_per_million!r}, "
                 f"source={model.pricing_source or 'unknown'}, date={model.pricing_date or 'unknown'}."
             )
-    lines.extend(["", "## Role suggestions (not final selection)", ""])
+    conclusion_heading = "## Evaluation conclusion" if len(models) == 1 else "## Role suggestions (not final selection)"
+    lines.extend(["", conclusion_heading, ""])
     lines.append(_recommendation(summary))
     lines.append("")
     lines.extend(_suggestions(summary))
-    lines.append("The final model choice belongs to the SmartCampus team. No winner should be selected from small samples alone.")
+    if len(models) == 1:
+        lines.append("The SmartCampus team selected the configured model. This single-model report does not compare it with alternatives.")
+    else:
+        lines.append("The final model choice belongs to the SmartCampus team. No winner should be selected from small samples alone.")
     (results_dir / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     _write_html_report(
         path=results_dir / "report.html",
@@ -413,6 +470,7 @@ def write_artifacts(
         requested_repeats=requested_repeats,
         plots=plots,
         suggestions=_suggestions(summary),
+        dataset=dataset,
         params=run_metadata.get("params") or main_params,
     )
     return summary

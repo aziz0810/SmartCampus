@@ -75,6 +75,180 @@
       "requested_prompt_count": 48,
       "requested_repeats": 2,
       "run_id": "344aeae6-de18-4582-988c-513bc1058668"
+    },
+    {
+      "created_at": "2026-12-05T15:59:43.135758+00:00",
+      "dataset_hash": "3243a95c20336bcfadf605e789cd00badd3a862f8575382d0131e8d6405f44c6",
+      "dataset_path": "C:\\Users\\Adnen\\OneDrive - Ministere de l'Enseignement Superieur et de la Recherche Scientifique\\Bureau\\ETUDIANT\\Ai\\eval\\llm_comparison\\dataset\\sa34_dialect_balanced.jsonl",
+      "machine": {
+        "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+        "cpu_count": 16,
+        "gpu_detection": "nvidia-smi",
+        "gpu_names": [
+          "NVIDIA GeForce RTX 3050 Laptop GPU"
+        ],
+        "library_versions": {
+          "PyYAML": "6.0.4",
+          "httpx": "0.29.0",
+          "jsonschema": "4.26.0",
+          "matplotlib": "3.11.2",
+          "pandas": "3.1.1",
+          "psutil": "7.2.2",
+          "pydantic": "2.14.4",
+          "pytest": "9.2.0"
+        },
+        "os": "Windows-11-10.0.26300-SP0",
+        "python": "3.13.1",
+        "ram_available_gb_at_start_gb": 4.28,
+        "ram_total_gb": 15.71
+      },
+      "model_status": {
+        "qwen3-8b": {
+          "model_metadata": {
+            "configured_tag": "qwen3:8b",
+            "digest": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+            "family": "qwen3",
+            "installed_tag": "qwen3:8b",
+            "license": "Apache-2.0",
+            "model_card_url": "https://ollama.com/library/qwen3",
+            "ollama_version": "0.40.19",
+            "parameter_size": "8.2B",
+            "provider": "ollama",
+            "quantization": "Q4_K_M",
+            "size_bytes": 5225388164
+          },
+          "model_signature": "3fb2d3f1662c0fe234babdd660c5bd9dee0bdc5b9a492b4ba4bdab486fa4305d",
+          "status": "ready",
+          "tag": "qwen3:8b"
+        }
+      },
+      "params": {
+        "max_output_tokens": 512,
+        "seed": 42,
+        "temperature": 0.0,
+        "timeout_seconds": 120.0
+      },
+      "prompt_hash": "a04fb0055a79e90f139a3a5927fed55d737901a45e51c52b32488701045f05df",
+      "prompt_version": "v1",
+      "requested_prompt_count": 84,
+      "requested_repeats": 2,
+      "run_id": "2d4f59bf-6a7f-41cd-8918-1aac04a29457"
+    },
+    {
+      "created_at": "2026-12-05T16:07:29.048708+00:00",
+      "dataset_hash": "3243a95c20336bcfadf605e789cd00badd3a862f8575382d0131e8d6405f44c6",
+      "dataset_path": "C:\\Users\\Adnen\\OneDrive - Ministere de l'Enseignement Superieur et de la Recherche Scientifique\\Bureau\\ETUDIANT\\Ai\\eval\\llm_comparison\\dataset\\sa34_dialect_balanced.jsonl",
+      "machine": {
+        "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+        "cpu_count": 16,
+        "gpu_detection": "nvidia-smi",
+        "gpu_names": [
+          "NVIDIA GeForce RTX 3050 Laptop GPU"
+        ],
+        "library_versions": {
+          "PyYAML": "6.0.4",
+          "httpx": "0.29.0",
+          "jsonschema": "4.26.0",
+          "matplotlib": "3.11.2",
+          "pandas": "3.1.1",
+          "psutil": "7.2.2",
+          "pydantic": "2.14.4",
+          "pytest": "9.2.0"
+        },
+        "os": "Windows-11-10.0.26300-SP0",
+        "python": "3.13.1",
+        "ram_available_gb_at_start_gb": 3.53,
+        "ram_total_gb": 15.71
+      },
+      "model_status": {
+        "qwen3-8b": {
+          "model_metadata": {
+            "configured_tag": "qwen3:8b",
+            "digest": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+            "family": "qwen3",
+            "installed_tag": "qwen3:8b",
+            "license": "Apache-2.0",
+            "model_card_url": "https://ollama.com/library/qwen3",
+            "ollama_version": "0.40.19",
+            "parameter_size": "8.2B",
+            "provider": "ollama",
+            "quantization": "Q4_K_M",
+            "size_bytes": 5225388164
+          },
+          "model_signature": "3fb2d3f1662c0fe234babdd660c5bd9dee0bdc5b9a492b4ba4bdab486fa4305d",
+          "status": "ready",
+          "tag": "qwen3:8b"
+        }
+      },
+      "params": {
+        "max_output_tokens": 512,
+        "seed": 42,
+        "temperature": 0.0,
+        "timeout_seconds": 120.0
+      },
+      "prompt_hash": "a04fb0055a79e90f139a3a5927fed55d737901a45e51c52b32488701045f05df",
+      "prompt_version": "v1",
+      "requested_prompt_count": 84,
+      "requested_repeats": 2,
+      "run_id": "a0523c35-ac8f-405e-b270-506d7cc898bb"
+    },
+    {
+      "created_at": "2026-12-05T16:09:19.211463+00:00",
+      "dataset_hash": "3243a95c20336bcfadf605e789cd00badd3a862f8575382d0131e8d6405f44c6",
+      "dataset_path": "C:\\Users\\Adnen\\OneDrive - Ministere de l'Enseignement Superieur et de la Recherche Scientifique\\Bureau\\ETUDIANT\\Ai\\eval\\llm_comparison\\dataset\\sa34_dialect_balanced.jsonl",
+      "machine": {
+        "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+        "cpu_count": 16,
+        "gpu_detection": "nvidia-smi",
+        "gpu_names": [
+          "NVIDIA GeForce RTX 3050 Laptop GPU"
+        ],
+        "library_versions": {
+          "PyYAML": "6.0.4",
+          "httpx": "0.29.0",
+          "jsonschema": "4.26.0",
+          "matplotlib": "3.11.2",
+          "pandas": "3.1.1",
+          "psutil": "7.2.2",
+          "pydantic": "2.14.4",
+          "pytest": "9.2.0"
+        },
+        "os": "Windows-11-10.0.26300-SP0",
+        "python": "3.13.1",
+        "ram_available_gb_at_start_gb": 2.95,
+        "ram_total_gb": 15.71
+      },
+      "model_status": {
+        "qwen3-8b": {
+          "model_metadata": {
+            "configured_tag": "qwen3:8b",
+            "digest": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+            "family": "qwen3",
+            "installed_tag": "qwen3:8b",
+            "license": "Apache-2.0",
+            "model_card_url": "https://ollama.com/library/qwen3",
+            "ollama_version": "0.40.19",
+            "parameter_size": "8.2B",
+            "provider": "ollama",
+            "quantization": "Q4_K_M",
+            "size_bytes": 5225388164
+          },
+          "model_signature": "3fb2d3f1662c0fe234babdd660c5bd9dee0bdc5b9a492b4ba4bdab486fa4305d",
+          "status": "ready",
+          "tag": "qwen3:8b"
+        }
+      },
+      "params": {
+        "max_output_tokens": 512,
+        "seed": 42,
+        "temperature": 0.0,
+        "timeout_seconds": 120.0
+      },
+      "prompt_hash": "a04fb0055a79e90f139a3a5927fed55d737901a45e51c52b32488701045f05df",
+      "prompt_version": "v1",
+      "requested_prompt_count": 84,
+      "requested_repeats": 2,
+      "run_id": "00f51462-e977-45b3-b6d9-badd5c0c408c"
     }
   ],
   "schema_version": 1
