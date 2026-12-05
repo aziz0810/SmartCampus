@@ -183,6 +183,9 @@ class DocumentEvent(Base):
 class DocumentSyncJob(TimestampMixin, Base):
     """Background update of the vector index after an event (SA-49/50).
 
+    Created with its event by ``app.services.document_changes`` (SA-48), only
+    when the change affects a published document.
+
     One job per event: a retry reuses the same row (``attempts`` + 1) instead
     of creating a new one, so retries cannot create duplicates.
     """

@@ -220,6 +220,22 @@ cd backend
 python -m app.services.text_extraction <version_id> [<version_id> ...]
 ```
 
+### Détection des changements (SA-48)
+
+Chaque action sur un document passe par `app/services/document_changes.py`. Dans la même transaction que l'action, elle enregistre l'événement dans `document_event` (historique : qui, quoi, quand) et, si la recherche est concernée, une tâche `pending` dans `document_sync_job`, que le traitement en arrière-plan (SA-49) exécutera. L'action, l'événement et la tâche sont enregistrés ensemble ou pas du tout.
+
+Seuls les documents publiés sont indexés, donc un brouillon ne crée aucune tâche :
+
+| Événement | Tâche créée |
+| --- | --- |
+| `published` | `index` de la version courante |
+| `version_added` sur un document publié | `reindex` de la nouvelle version |
+| `updated` sur un document publié | `reindex` de la version courante |
+| `withdrawn` d'un document qui a été publié | `remove` (tous ses passages) |
+| `created`, ou toute action sur un brouillon | aucune |
+
+Un fichier identique (`unchanged`) ou une modification sans vrai changement n'enregistre rien.
+
 ## Préinscriptions, équivalences et rendez-vous (SA-70/71/72/74/75)
 
 Toutes les routes sont sous `/api/v1`. Un candidat ne voit que ses propres
