@@ -1,4 +1,5 @@
 import csv
+import hashlib
 import json
 
 from eval.llm_comparison import analyze_sa34
@@ -6,9 +7,14 @@ from eval.llm_comparison.dataset.build_sa34 import OUTPUT_PATH
 from eval.llm_comparison.dataset.loader import load_jsonl
 
 
-def _record(item, response, model="qwen3-8b", repeat=1, error=None):
+# The analysis only keeps runs made on the active dataset (same hash).
+DATASET_HASH = hashlib.sha256(OUTPUT_PATH.read_bytes()).hexdigest()
+
+
+def _record(item, response, model="qwen3-8b", repeat=1, error=None, dataset_hash=DATASET_HASH):
     return {"prompt_id": item["id"], "model_id": model, "repeat": repeat, "is_warmup": False,
-            "response": response, "scoring_response": response, "error": error}
+            "response": response, "scoring_response": response, "error": error,
+            "dataset_hash": dataset_hash}
 
 
 def _find(rows, style, mirror_of=None, category="mirror"):
@@ -29,6 +35,8 @@ def test_analysis_scores_tags_and_review_sheet(tmp_path):
         _record(fallback_mix, json.dumps({"answer": "Pouvez-vous reformuler en français ?", "sources": []})),
         _record(intent_az, "", error={"type": "timeout"}, repeat=2),
         {**_record(intent_ar, '{"intent": "smalltalk"}'), "is_warmup": True},
+        # A run on an older version of the dataset must be ignored.
+        _record(intent_ar, '{"intent": "smalltalk"}', repeat=3, dataset_hash="stale"),
     ]
     (tmp_path / "raw_runs.jsonl").write_text("\n".join(json.dumps(r) for r in raw), encoding="utf-8")
     baseline = tmp_path / "summary.csv"
@@ -38,11 +46,12 @@ def test_analysis_scores_tags_and_review_sheet(tmp_path):
         encoding="utf-8",
     )
 
-    analyze_sa34.main(["--results-dir", str(tmp_path), "--baseline", str(baseline)])
+    analyze_sa34.main(["--results-dir", str(tmp_path), "--baseline", str(baseline),
+                       "--dataset", str(OUTPUT_PATH)])
 
     report = (tmp_path / "sa34_analysis.md").read_text(encoding="utf-8")
     assert "## qwen3-8b" in report
-    assert "| T1 intent | 75% | 100% | 0% | n/a |" in report  # warm-up ignored
+    assert "| T1 intent | 75% | 100% | 0% | n/a |" in report  # warm-up and stale run ignored
     assert "| T3 'non disponible' | 43% | 0% | n/a | n/a |" in report
     assert "FR/TN mix 100%" in report
 

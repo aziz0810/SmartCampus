@@ -51,6 +51,23 @@ class Settings(BaseSettings):
     agent_tool_calls_per_minute: int = Field(default=20, ge=1, le=1000)
     agent_identical_tool_calls_per_minute: int = Field(default=3, ge=1, le=50)
     agent_confirmation_ttl_minutes: int = Field(default=15, ge=1, le=120)
+    # SA-42: official document files live in SeaweedFS (S3 API), not in PostgreSQL.
+    s3_endpoint_url: str = Field(default="http://localhost:8333", min_length=1)
+    # Address put in temporary download links when the browser cannot reach
+    # s3_endpoint_url (e.g. the backend container uses http://seaweedfs:8333).
+    s3_public_endpoint_url: str | None = None
+    s3_access_key: SecretStr | None = None
+    s3_secret_key: SecretStr | None = None
+    s3_bucket: str = Field(default="smartcampus-documents", min_length=3, max_length=63)
+    s3_region: str = Field(default="us-east-1", min_length=1)
+    document_max_upload_mb: int = Field(default=20, gt=0, le=200)
+
+    @field_validator("s3_access_key", "s3_secret_key", "s3_public_endpoint_url", mode="before")
+    @classmethod
+    def empty_storage_values_are_unset(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
     @field_validator("api_access_token", "llm_api_key", "jwt_secret_key", mode="before")
     @classmethod
@@ -72,6 +89,8 @@ class Settings(BaseSettings):
                 raise ValueError("API_ACCESS_TOKEN must be configured outside local development.")
             if self.jwt_secret_key is None:
                 raise ValueError("JWT_SECRET_KEY must be configured outside local development.")
+            if self.s3_access_key is None or self.s3_secret_key is None:
+                raise ValueError("S3_ACCESS_KEY and S3_SECRET_KEY must be configured outside local development.")
         return self
 
     @property

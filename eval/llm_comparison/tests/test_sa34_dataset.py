@@ -96,6 +96,7 @@ def test_reference_answers_score_correctly(rows):
 
 def test_sa34_models_file():
     config = load_models_file(PACKAGE / "models_sa34.yaml")
-    assert [model.tag for model in config.models] == ["qwen3:latest", "aya"]
+    # Only the backend-selected model is validated since Aya was dropped.
+    assert [model.tag for model in config.models] == ["qwen3:8b"]
     main = load_models_file(PACKAGE / "models.yaml")
     assert config.benchmark.model_dump() == main.benchmark.model_dump()

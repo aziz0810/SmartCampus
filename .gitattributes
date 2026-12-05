@@ -1,2 +1,3 @@
 db/init/*.sh text eol=lf
 db/pgadmin/*.sh text eol=lf
+db/seaweedfs/*.sh text eol=lf
