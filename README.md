@@ -53,6 +53,15 @@ Le backend lit la connexion PostgreSQL dans `.env`. Pour le lancement natif, `DB
 
 Les valeurs `VISITOR_SESSION_TTL_HOURS`, `VISITOR_SESSION_MAX_MESSAGES`, `VISITOR_MEMORY_MAX_MESSAGES` et `VISITOR_MESSAGE_MAX_LENGTH` règlent les limites des sessions anonymes.
 
+### Stockage des fichiers (SeaweedFS, SA-42)
+
+Les fichiers des documents officiels sont stockés hors de PostgreSQL, dans SeaweedFS (API S3) ; la base garde seulement leurs informations (`document_version`).
+
+1. Dans `.env`, renseigner `S3_ACCESS_KEY` et `S3_SECRET_KEY` avec des valeurs aléatoires, par exemple `python -c "import secrets; print(secrets.token_hex(20))"`.
+2. `make storage` (ou `docker compose up -d seaweedfs`) démarre SeaweedFS sur http://localhost:8333, accessible depuis ce PC uniquement (`S3_PORT` pour changer le port). Le bucket `smartcampus-documents` est créé au premier dépôt.
+
+Les fichiers sont privés : sans clé, SeaweedFS répond 403 ; un téléchargement passe par un lien signé temporaire. Le service `app/services/document_files.py` vérifie le vrai type (PDF ou DOCX, sinon 415) et la taille (`DOCUMENT_MAX_UPLOAD_MB`, 20 Mo par défaut, sinon 413), calcule le SHA-256, ignore un fichier identique à la version courante, puis enregistre la nouvelle version courante et un événement `version_added`. Les tests `tests/storage/test_s3_storage.py` sont ignorés si SeaweedFS n'est pas démarré.
+
 ### Visualiser la base (pgAdmin)
 
 `make pgadmin` (ou `docker compose --profile tools up -d pgadmin`) démarre

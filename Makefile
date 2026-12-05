@@ -1,4 +1,7 @@
-.PHONY: db up down logs migrate test reset-db pgadmin
+.PHONY: db storage up down logs migrate test reset-db pgadmin
+
+storage:
+	docker compose up -d seaweedfs
 
 db:
 	docker compose up -d db
