@@ -1,4 +1,7 @@
 from app.models.applications import (
+    AgentPendingAction,
+    AgentSourceConfig,
+    AgentToolConfig,
     Appointment,
     AppointmentSlot,
     CandidateProfile,
@@ -38,6 +41,9 @@ from app.models.visitor import VisitorMessage, VisitorSession
 __all__ = [
     "AdmissionCondition",
     "AdmissionConditionQualification",
+    "AgentPendingAction",
+    "AgentSourceConfig",
+    "AgentToolConfig",
     "AppUser",
     "Appointment",
     "AppointmentSlot",

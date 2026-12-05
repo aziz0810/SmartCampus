@@ -4,11 +4,17 @@ import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 
 import {
+  AgentConfigResponse,
+  AgentSourceConfigOut,
+  AgentToolConfigOut,
   apiAdminListUsers,
   apiAdminToggleUserStatus,
+  apiGetAgentConfig,
   apiGetCandidateForStaff,
   apiListCandidatesForStaff,
   apiResponsibleMe,
+  apiUpdateAgentSourceConfig,
+  apiUpdateAgentToolConfig,
   AuthApiError,
   CandidateProfileOut,
   CandidateSummaryForStaff,
@@ -87,6 +93,7 @@ function ResponsibleDashboard() {
   const [selectedCandidate, setSelectedCandidate] =
     useState<CandidateProfileOut | null>(null);
   const [allUsers, setAllUsers] = useState<UserOut[]>([]);
+  const [agentConfig, setAgentConfig] = useState<AgentConfigResponse | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -95,8 +102,12 @@ function ResponsibleDashboard() {
       const me = await withFreshToken((t) => apiResponsibleMe(t));
       setStaffUser(me);
       if (me.effective_permissions.length > 0) {
-        const list = await withFreshToken((t) => apiListCandidatesForStaff(t));
+        const [list, cfg] = await Promise.all([
+          withFreshToken((t) => apiListCandidatesForStaff(t)),
+          withFreshToken((t) => apiGetAgentConfig(t)),
+        ]);
         setCandidates(list);
+        setAgentConfig(cfg);
       }
       if (me.effective_permissions.includes("administration")) {
         const users = await withFreshToken((t) => apiAdminListUsers(t));
@@ -138,6 +149,65 @@ function ResponsibleDashboard() {
       );
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Action refusée.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const canEditAgentConfig = Boolean(
+    staffUser?.effective_permissions.some(
+      (p) => p === "administration" || p === "direction",
+    ),
+  );
+
+  async function toggleSource(source: AgentSourceConfigOut) {
+    setBusy(true);
+    setError("");
+    try {
+      const updated = await withFreshToken((t) =>
+        apiUpdateAgentSourceConfig(t, source.source_key, !source.is_enabled),
+      );
+      setAgentConfig((prev) =>
+        prev
+          ? {
+              ...prev,
+              sources: prev.sources.map((s) =>
+                s.source_key === updated.source_key ? updated : s,
+              ),
+            }
+          : prev,
+      );
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Modification refusée.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleTool(tool: AgentToolConfigOut) {
+    setBusy(true);
+    setError("");
+    try {
+      const updated = await withFreshToken((t) =>
+        apiUpdateAgentToolConfig(
+          t,
+          tool.tool_name,
+          !tool.is_enabled,
+          tool.allowed_actors,
+        ),
+      );
+      setAgentConfig((prev) =>
+        prev
+          ? {
+              ...prev,
+              tools: prev.tools.map((x) =>
+                x.tool_name === updated.tool_name ? updated : x,
+              ),
+            }
+          : prev,
+      );
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Modification refusée.");
     } finally {
       setBusy(false);
     }
@@ -211,6 +281,74 @@ function ResponsibleDashboard() {
           </div>
         )}
       </section>
+
+      {agentConfig && (
+        <section className="panel">
+          <p className="eyebrow">Configuration de l’Agent IA</p>
+          <h2>Sources et outils métier autorisés</h2>
+          <p>
+            Contrôlez quelles sources de données et quels outils prédéfinis
+            l’assistant peut utiliser.{" "}
+            {!canEditAgentConfig &&
+              "(Lecture seule : permission administration ou direction requise pour modifier.)"}
+          </p>
+
+          <h3>Sources autorisées</h3>
+          <div className="message-list">
+            {agentConfig.sources.map((src) => (
+              <article className="message top-bar" key={src.source_key}>
+                <div>
+                  <strong>{src.label}</strong> (<code>{src.source_key}</code>)
+                  <p>{src.description}</p>
+                </div>
+                {canEditAgentConfig ? (
+                  <button
+                    className={
+                      src.is_enabled ? "primary-button" : "secondary-button"
+                    }
+                    disabled={busy}
+                    onClick={() => toggleSource(src)}
+                  >
+                    {src.is_enabled ? "Autorisée" : "Désactivée"}
+                  </button>
+                ) : (
+                  <span>{src.is_enabled ? "Autorisée" : "Désactivée"}</span>
+                )}
+              </article>
+            ))}
+          </div>
+
+          <h3 style={{ marginTop: "1.25rem" }}>Outils métier prédéfinis</h3>
+          <div className="message-list">
+            {agentConfig.tools.map((tool) => (
+              <article className="message top-bar" key={tool.tool_name}>
+                <div>
+                  <strong>{tool.tool_name}</strong>{" "}
+                  {tool.mutating && <span>· Modification (HITL)</span>}
+                  <p>{tool.description}</p>
+                  <p>
+                    Rôles autorisés :{" "}
+                    <code>{tool.allowed_actors.join(", ") || "aucun"}</code>
+                  </p>
+                </div>
+                {canEditAgentConfig ? (
+                  <button
+                    className={
+                      tool.is_enabled ? "primary-button" : "secondary-button"
+                    }
+                    disabled={busy}
+                    onClick={() => toggleTool(tool)}
+                  >
+                    {tool.is_enabled ? "Activé" : "Désactivé"}
+                  </button>
+                ) : (
+                  <span>{tool.is_enabled ? "Activé" : "Désactivé"}</span>
+                )}
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
 
       {staffUser?.effective_permissions.includes("administration") && (
         <section className="panel">

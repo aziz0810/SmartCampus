@@ -80,6 +80,7 @@ class ClaimVisitorSessionResponse(BaseModel):
 
 class CandidateProfileUpdate(BaseModel):
     academic_level: str | None = Field(default=None, max_length=255)
+    qualification_id: int | None = Field(default=None, ge=1)
     favorite_subjects: list[str] | None = None
     interests: list[str] | None = None
     career_goal: str | None = None

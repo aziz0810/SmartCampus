@@ -1,0 +1,123 @@
+"""Tool registry, actor context, and typed tool specifications."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Callable, Literal
+
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app.auth.roles import canonical_role, effective_staff_permissions
+from app.models.identity import AppUser
+
+ActorKind = Literal["visitor", "candidat", "responsable"]
+
+
+@dataclass(frozen=True)
+class AgentActorContext:
+    """Verified identity & permissions inherited by every agent tool call."""
+
+    actor_type: ActorKind
+    actor_key: str
+    user: AppUser | None = None
+    permissions: frozenset[str] = field(default_factory=frozenset)
+    conversation_id: int | None = None
+
+    @classmethod
+    def from_user(
+        cls,
+        db: Session,
+        user: AppUser | None,
+        *,
+        actor_key: str,
+        conversation_id: int | None = None,
+    ) -> "AgentActorContext":
+        if user is None:
+            return cls(
+                actor_type="visitor",
+                actor_key=actor_key,
+                user=None,
+                permissions=frozenset(),
+                conversation_id=None,
+            )
+        canon = canonical_role(user.role.code)
+        if canon == "responsable":
+            perms = frozenset(effective_staff_permissions(db, user))
+            return cls(
+                actor_type="responsable",
+                actor_key=f"user:{user.id}",
+                user=user,
+                permissions=perms,
+                conversation_id=None,
+            )
+        return cls(
+            actor_type="candidat",
+            actor_key=f"user:{user.id}",
+            user=user,
+            permissions=frozenset(),
+            conversation_id=conversation_id,
+        )
+
+
+ToolHandler = Callable[[Session, AgentActorContext, BaseModel], dict[str, Any]]
+SummaryBuilder = Callable[[BaseModel], str]
+
+
+@dataclass(frozen=True)
+class AgentToolSpec:
+    """Declarative specification of one business tool callable by the agent."""
+
+    name: str
+    description: str
+    args_schema: type[BaseModel]
+    handler: ToolHandler
+    allowed_actors: frozenset[ActorKind]
+    required_permissions: frozenset[str] = field(default_factory=frozenset)
+    mutating: bool = False
+    grounding_source: bool = False
+    summary_builder: SummaryBuilder | None = None
+
+    def is_allowed_for(self, actor: AgentActorContext) -> bool:
+        if actor.actor_type not in self.allowed_actors:
+            return False
+        if self.required_permissions and not (actor.permissions & self.required_permissions):
+            return False
+        return True
+
+    def schema_summary(self) -> dict[str, Any]:
+        props = self.args_schema.model_json_schema().get("properties", {})
+        required = self.args_schema.model_json_schema().get("required", [])
+        return {
+            "name": self.name,
+            "description": self.description,
+            "mutating": self.mutating,
+            "allowed_actors": sorted(self.allowed_actors),
+            "parameters": {
+                k: {
+                    "type": v.get("type") or [t.get("type") for t in v.get("anyOf", []) if "type" in t],
+                    "description": v.get("description", ""),
+                }
+                for k, v in props.items()
+            },
+            "required": required,
+        }
+
+
+class ToolRegistry:
+    def __init__(self) -> None:
+        self._tools: dict[str, AgentToolSpec] = {}
+
+    def register(self, spec: AgentToolSpec) -> None:
+        if spec.name in self._tools:
+            raise ValueError(f"Duplicate tool registration: {spec.name}")
+        self._tools[spec.name] = spec
+
+    def get(self, name: str) -> AgentToolSpec | None:
+        return self._tools.get(name)
+
+    def all_tools(self) -> list[AgentToolSpec]:
+        return list(self._tools.values())
+
+    def tools_for_actor(self, actor: AgentActorContext) -> list[AgentToolSpec]:
+        return [spec for spec in self._tools.values() if spec.is_allowed_for(actor)]

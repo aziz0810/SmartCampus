@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartCampus AI — Choix de l'architecture agentique</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --surface-soft: #f8fafd;
+      --ink: #14233c;
+      --muted: #52647e;
+      --line: #d9e2ef;
+      --blue: #1d5bbf;
+      --blue-soft: #eaf1fd;
+      --indigo: #5b45d6;
+      --indigo-soft: #f1eefe;
+      --emerald: #13795b;
+      --emerald-soft: #e8f7f1;
+      --amber: #b45309;
+      --amber-soft: #fef3c7;
+      --rose: #b91c1c;
+      --rose-soft: #fee2e2;
+      --shadow: 0 12px 30px rgba(20, 35, 60, 0.07);
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      line-height: 1.6;
+    }
+
+    /* Top Navigation */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--line);
+    }
+    .topbar-inner {
+      width: min(1160px, 100% - 2rem);
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.75rem 0;
+      flex-wrap: wrap;
+    }
+    .brand {
+      font-weight: 800;
+      font-size: 0.95rem;
+      color: var(--blue);
+      letter-spacing: 0.03em;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+    .nav-links a {
+      text-decoration: none;
+      color: var(--muted);
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 0.35rem 0.65rem;
+      border-radius: 999px;
+      transition: background 0.15s, color 0.15s;
+    }
+    .nav-links a:hover {
+      background: var(--blue-soft);
+      color: var(--blue);
+    }
+
+    /* Layout */
+    .container {
+      width: min(1160px, 100% - 2rem);
+      margin: 0 auto;
+      padding: 2rem 0 4rem;
+      display: grid;
+      gap: 2rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: clamp(1.25rem, 3vw, 2.25rem);
+      box-shadow: var(--shadow);
+    }
+
+    /* Hero */
+    .hero {
+      background: linear-gradient(135deg, #102547 0%, #1d5bbf 60%, #2a7be4 100%);
+      color: #ffffff;
+      border: none;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero::after {
+      content: "";
+      position: absolute;
+      width: 340px;
+      height: 340px;
+      right: -80px;
+      top: -110px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,255,255,0.16), transparent 70%);
+      pointer-events: none;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--blue);
+      margin: 0 0 0.4rem;
+    }
+    .hero .eyebrow { color: #b7d4ff; }
+    .hero h1 {
+      margin: 0.25rem 0 0.75rem;
+      font-size: clamp(1.75rem, 4vw, 2.7rem);
+      line-height: 1.15;
+    }
+    .hero p.lead {
+      max-width: 72ch;
+      color: #e6effd;
+      margin: 0 0 1.5rem;
+      font-size: 1.05rem;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 0.9rem;
+    }
+    .kpi {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 12px;
+      padding: 0.9rem 1rem;
+    }
+    .kpi-value {
+      font-size: 1.4rem;
+      font-weight: 800;
+      display: block;
+      margin-bottom: 0.15rem;
+    }
+    .kpi-label {
+      font-size: 0.84rem;
+      color: #dce9ff;
+    }
+
+    h2 {
+      margin: 0 0 0.5rem;
+      font-size: clamp(1.3rem, 2.5vw, 1.75rem);
+      color: var(--ink);
+    }
+    h3 {
+      margin: 1.25rem 0 0.5rem;
+      font-size: 1.1rem;
+    }
+    .section-intro {
+      color: var(--muted);
+      margin: 0 0 1.4rem;
+      max-width: 78ch;
+    }
+
+    /* Callouts */
+    .callout {
+      border-radius: 12px;
+      padding: 1rem 1.15rem;
+      border-left: 4px solid var(--blue);
+      background: var(--blue-soft);
+      margin: 1rem 0;
+    }
+    .callout.warn {
+      border-left-color: var(--amber);
+      background: var(--amber-soft);
+    }
+    .callout.success {
+      border-left-color: var(--emerald);
+      background: var(--emerald-soft);
+    }
+    .callout strong { display: block; margin-bottom: 0.2rem; }
+
+    /* Benchmark Charts Grid */
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 1.25rem;
+      align-items: start;
+    }
+    .subcard {
+      background: var(--surface-soft);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 1.1rem;
+    }
+    .subcard h3 { margin-top: 0; font-size: 1rem; }
+
+    /* Bar Chart Rows */
+    .metric-row { margin: 0.75rem 0; }
+    .metric-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 0.25rem;
+    }
+    .bar-track {
+      height: 11px;
+      background: #e4ebf5;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.5s ease;
+    }
+
+    /* Options Cards */
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .option-card {
+      border: 1.5px solid var(--line);
+      border-radius: 14px;
+      padding: 1.1rem;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+    .option-card.chosen {
+      border-color: var(--emerald);
+      background: linear-gradient(180deg, #f3fbf8 0%, #ffffff 45%);
+      box-shadow: 0 8px 24px rgba(19, 121, 91, 0.12);
+    }
+    .badge {
+      display: inline-block;
+      width: fit-content;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .badge-no { background: var(--rose-soft); color: var(--rose); }
+    .badge-mid { background: var(--amber-soft); color: var(--amber); }
+    .badge-ok { background: var(--emerald); color: #ffffff; }
+
+    .mini-scores {
+      display: grid;
+      gap: 0.35rem;
+      margin-top: auto;
+      padding-top: 0.65rem;
+      border-top: 1px dashed var(--line);
+      font-size: 0.82rem;
+    }
+    .mini-score {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .dots { letter-spacing: 2px; font-size: 0.85rem; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; margin-top: 1rem; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.75rem 0.8rem;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+    th {
+      background: var(--surface-soft);
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    tr.highlight-row { background: #f2fbf7; }
+
+    /* SVG Container */
+    .diagram-box {
+      background: var(--surface-soft);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 1rem;
+      overflow-x: auto;
+    }
+    .diagram-box svg {
+      display: block;
+      margin: 0 auto;
+      max-width: 100%;
+      height: auto;
+    }
+
+    /* 3-Zone Pillars */
+    .pillars-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 1.15rem;
+    }
+    .pillar {
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      overflow: hidden;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+    }
+    .pillar-head {
+      padding: 1rem 1.15rem;
+      color: #ffffff;
+    }
+    .pillar-head.agent { background: linear-gradient(135deg, #4c35c4, #6d55ea); }
+    .pillar-head.backend { background: linear-gradient(135deg, #0f6850, #169471); }
+    .pillar-head.human { background: linear-gradient(135deg, #b45309, #d97706); }
+    .pillar-head h3 { margin: 0; font-size: 1.05rem; }
+    .pillar-head p { margin: 0.25rem 0 0; font-size: 0.85rem; opacity: 0.92; }
+    .pillar-body {
+      padding: 1rem 1.15rem;
+      display: grid;
+      gap: 0.65rem;
+      font-size: 0.9rem;
+    }
+    .pillar-item {
+      padding: 0.65rem 0.75rem;
+      border-radius: 10px;
+      background: var(--surface-soft);
+      border: 1px solid var(--line);
+    }
+    .pillar-item strong { display: block; font-size: 0.88rem; margin-bottom: 0.15rem; }
+    .pillar-item span { color: var(--muted); font-size: 0.84rem; }
+
+    /* Interactive Journey Switcher */
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+    .tab-btn {
+      border: 1px solid var(--line);
+      background: var(--surface-soft);
+      color: var(--ink);
+      padding: 0.55rem 0.95rem;
+      border-radius: 999px;
+      font: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tab-btn.active {
+      background: var(--blue);
+      color: #ffffff;
+      border-color: var(--blue);
+    }
+    .journey-panel { display: none; }
+    .journey-panel.active { display: block; }
+
+    .steps-flow {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 0.85rem;
+    }
+    .flow-step {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 0.9rem;
+      background: var(--surface-soft);
+      position: relative;
+    }
+    .flow-step .step-tag {
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      padding: 0.15rem 0.45rem;
+      border-radius: 6px;
+      display: inline-block;
+      margin-bottom: 0.4rem;
+    }
+    .tag-agent { background: var(--indigo-soft); color: var(--indigo); }
+    .tag-backend { background: var(--emerald-soft); color: var(--emerald); }
+    .tag-human { background: var(--amber-soft); color: var(--amber); }
+    .flow-step h4 { margin: 0 0 0.25rem; font-size: 0.94rem; }
+    .flow-step p { margin: 0; font-size: 0.83rem; color: var(--muted); }
+
+    /* Roadmap */
+    .roadmap {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 1rem;
+    }
+    .phase {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 1rem;
+      background: var(--surface-soft);
+    }
+    .phase.done { border-top: 4px solid var(--emerald); }
+    .phase.next { border-top: 4px solid var(--blue); }
+    .phase h3 { margin: 0.35rem 0 0.5rem; font-size: 1rem; }
+    .phase ul { margin: 0; padding-left: 1.1rem; font-size: 0.86rem; color: var(--muted); }
+    .phase li { margin-bottom: 0.3rem; }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      padding: 1rem 0 2.5rem;
+    }
+
+    @media print {
+      .topbar { display: none; }
+      body { background: #fff; }
+      .card { box-shadow: none; break-inside: avoid; }
+      .journey-panel { display: block !important; margin-bottom: 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 2L2 7l10 5 10-5-10-5z" fill="#1d5bbf"/>
+          <path d="M2 17l10 5 10-5M2 12l10 5 10-5" stroke="#1d5bbf" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        SmartCampus AI · Architecture Agentique
+      </div>
+      <nav class="nav-links" aria-label="Sections">
+        <a href="#constats">1. Constats &amp; Mesures</a>
+        <a href="#comparaison">2. Comparaison</a>
+        <a href="#architecture">3. Architecture Retenue</a>
+        <a href="#responsabilites">4. Qui fait quoi ?</a>
+        <a href="#parcours">5. Parcours Concrets</a>
+        <a href="#roadmap">6. Plan d'intégration</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- HERO -->
+    <section class="card hero">
+      <p class="eyebrow">Décision d'Architecture (ADR) · IIT &amp; ISB</p>
+      <h1>Choisir l'architecture agentique de SmartCampus AI</h1>
+      <p class="lead">
+        Comment combiner la souplesse d'un assistant multilingue (français, arabe tunisien, Arabizi) avec
+        la fiabilité, la sécurité RBAC et les validations humaines exigées pour des admissions universitaires.
+      </p>
+      <div class="kpi-grid">
+        <div class="kpi">
+          <span class="kpi-value">Option D retenue</span>
+          <span class="kpi-label">Architecture hybride : Superviseur LangGraph borné + Backend FastAPI déterministe</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-value">1 – 2 appels LLM max</span>
+          <span class="kpi-label">Par tour de conversation (~4 à 8 s sur Qwen3 8B local, 0 appel sur CRUD)</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-value">0 décision souveraine</span>
+          <span class="kpi-label">L'agent propose et synthétise ; le Backend exécute ; l'humain valide</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-value">100 % périmètre RBAC</span>
+          <span class="kpi-label">Visiteur libre au chat · Candidat isolé · Responsable borné IIT/ISB</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1. CONSTATS & BENCHMARKS -->
+    <section id="constats" class="card">
+      <p class="eyebrow">1. Point de départ factuel</p>
+      <h2>Pourquoi les mesures réelles du projet dictent l'architecture</h2>
+      <p class="section-intro">
+        Les benchmarks internes du dépôt (<code>eval/llm_comparison/results/</code>) testent nos modèles locaux sur GPU
+        (<code>qwen3:8b</code> et <code>aya:8b</code> via Ollama). Ces chiffres expliquent immédiatement pourquoi un agent libre
+        à boucles multiples est incompatible avec nos contraintes.
+      </p>
+
+      <div class="two-col">
+        <div class="subcard">
+          <h3>Qualité &amp; fiabilité JSON mesurées (SA-32 FR vs SA-34 Dialecte)</h3>
+
+          <div class="metric-row">
+            <div class="metric-head"><span>Qwen3 8B — Qualité globale (Français, SA-32)</span><span>78,7 %</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:78.7%; background:#1d5bbf;"></div></div>
+          </div>
+          <div class="metric-row">
+            <div class="metric-head"><span>Qwen3 8B — Qualité globale (Tunisien / Arabizi, SA-34)</span><span>63,5 %</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:63.5%; background:#3b82f6;"></div></div>
+          </div>
+          <div class="metric-row">
+            <div class="metric-head"><span>Qwen3 8B — Validité du schéma JSON (SA-34)</span><span>89,3 %</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:89.3%; background:#13795b;"></div></div>
+          </div>
+          <div class="metric-row">
+            <div class="metric-head"><span>Qwen3 8B — Détection « info non disponible » (SA-34)</span><span>25,0 %</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:25%; background:#d97706;"></div></div>
+          </div>
+          <div class="metric-row">
+            <div class="metric-head"><span>Aya 8B — Validité JSON en dialecte (SA-34)</span><span>26,2 %</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:26.2%; background:#b91c1c;"></div></div>
+          </div>
+        </div>
+
+        <div class="subcard">
+          <h3>Impact direct de la latence par appel LLM (p50 vs p95)</h3>
+
+          <div class="metric-row">
+            <div class="metric-head"><span>1 appel Qwen3 8B (Français) — médiane / p95</span><span>3,9 s / 11,0 s</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:24%; background:#13795b;"></div></div>
+          </div>
+          <div class="metric-row">
+            <div class="metric-head"><span>1 appel Qwen3 8B (Dialecte) — médiane / p95</span><span>7,4 s / 29,9 s</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:45%; background:#1d5bbf;"></div></div>
+          </div>
+          <div class="metric-row">
+            <div class="metric-head"><span>Boucle ReAct libre (4 appels en dialecte)</span><span>~30 s+ (bloquant)</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:92%; background:#b91c1c;"></div></div>
+          </div>
+          <div class="metric-row">
+            <div class="metric-head"><span>Aya 8B fallback (Dialecte) — médiane / p95</span><span>8,7 s / 46,0 s</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:55%; background:#b45309;"></div></div>
+          </div>
+
+          <div class="callout warn" style="margin-top:1rem;">
+            <strong>Risque d'hallucination mesuré :</strong>
+            En extraction de profil dialectal, <code>qwen3:8b</code> invente en moyenne <strong>1,33 champ par exécution</strong>.
+            Le modèle ne doit donc jamais écrire directement des données critiques sans filtre ni confirmation.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. COMPARAISON DES 4 ARCHITECTURES -->
+    <section id="comparaison" class="card">
+      <p class="eyebrow">2. Étude comparative</p>
+      <h2>Comparaison des 4 architectures possibles</h2>
+      <p class="section-intro">
+        Évaluation selon la <strong>complexité</strong>, le <strong>coût</strong>, les <strong>performances</strong>
+        et l'<strong>adéquation aux besoins</strong> de SmartCampus AI.
+      </p>
+
+      <div class="options-grid">
+        <article class="option-card">
+          <span class="badge badge-no">Écartée · Option A</span>
+          <h3>Agent ReAct libre (boucle autonome)</h3>
+          <p style="font-size:0.88rem; color:var(--muted); margin:0;">
+            Un seul LLM choisit librement ses outils dans une boucle <code>while</code> jusqu'à répondre.
+          </p>
+          <div class="mini-scores">
+            <div class="mini-score"><span>Complexité</span><span class="dots">●●●○○</span></div>
+            <div class="mini-score"><span>Maîtrise coût GPU</span><span class="dots">●●○○○</span></div>
+            <div class="mini-score"><span>Latence / Fiabilité</span><span class="dots">●○○○○</span></div>
+            <div class="mini-score"><span>Sécurité métier</span><span class="dots">●●○○○</span></div>
+          </div>
+        </article>
+
+        <article class="option-card">
+          <span class="badge badge-mid">Insuffisante · Option B</span>
+          <h3>Pipeline RAG statique sans agent</h3>
+          <p style="font-size:0.88rem; color:var(--muted); margin:0;">
+            Routeur par mots-clés/regex + 1 recherche vectorielle + 1 appel LLM sans mémoire d'état.
+          </p>
+          <div class="mini-scores">
+            <div class="mini-score"><span>Complexité</span><span class="dots">●○○○○</span></div>
+            <div class="mini-score"><span>Maîtrise coût GPU</span><span class="dots">●●●●●</span></div>
+            <div class="mini-score"><span>Latence / Fiabilité</span><span class="dots">●●●●○</span></div>
+            <div class="mini-score"><span>Souplesse dialogue</span><span class="dots">●●○○○</span></div>
+          </div>
+        </article>
+
+        <article class="option-card">
+          <span class="badge badge-no">Écartée · Option C</span>
+          <h3>Essaim multi-agents autonomes</h3>
+          <p style="font-size:0.88rem; color:var(--muted); margin:0;">
+            Plusieurs agents LLM négocient librement entre eux (orientation, RAG, dossier, suivi).
+          </p>
+          <div class="mini-scores">
+            <div class="mini-score"><span>Complexité</span><span class="dots">●●●●●</span></div>
+            <div class="mini-score"><span>Maîtrise coût GPU</span><span class="dots">●○○○○</span></div>
+            <div class="mini-score"><span>Latence / Fiabilité</span><span class="dots">●○○○○</span></div>
+            <div class="mini-score"><span>Prévisibilité</span><span class="dots">●○○○○</span></div>
+          </div>
+        </article>
+
+        <article class="option-card chosen">
+          <span class="badge badge-ok">Retenue · Option D</span>
+          <h3>Hybride : LangGraph borné + Backend strict</h3>
+          <p style="font-size:0.88rem; color:var(--ink); margin:0;">
+            Graphe d'états borné (1–2 appels LLM max), outils backend déterministes et points d'arrêt humains (HITL).
+          </p>
+          <div class="mini-scores">
+            <div class="mini-score"><span>Complexité</span><span class="dots">●●●○○</span></div>
+            <div class="mini-score"><span>Maîtrise coût GPU</span><span class="dots">●●●●○</span></div>
+            <div class="mini-score"><span>Latence / Fiabilité</span><span class="dots">●●●●○</span></div>
+            <div class="mini-score"><span>Adéquation projet</span><span class="dots">●●●●●</span></div>
+          </div>
+        </article>
+      </div>
+
+      <!-- 2D Positioning SVG -->
+      <div class="diagram-box" aria-label="Graphique de positionnement des 4 architectures">
+        <svg viewBox="0 0 760 320" width="760" height="320" role="img">
+          <title>Positionnement Performance/Coût vs Contrôle et Richesse fonctionnelle</title>
+          <rect x="0" y="0" width="760" height="320" fill="#f8fafd" rx="10"/>
+
+          <!-- Sweet spot zone -->
+          <rect x="440" y="25" width="290" height="140" rx="14" fill="#e8f7f1" stroke="#13795b" stroke-dasharray="6 4" stroke-width="1.5"/>
+          <text x="585" y="47" text-anchor="middle" font-size="12" font-weight="700" fill="#13795b">ZONE CIBLE SMARTCAMPUS</text>
+
+          <!-- Axes -->
+          <line x1="70" y1="270" x2="730" y2="270" stroke="#94a3b8" stroke-width="2"/>
+          <line x1="70" y1="270" x2="70" y2="25" stroke="#94a3b8" stroke-width="2"/>
+          <polygon points="730,270 720,265 720,275" fill="#94a3b8"/>
+          <polygon points="70,25 65,35 75,35" fill="#94a3b8"/>
+
+          <text x="400" y="302" text-anchor="middle" font-size="12" font-weight="700" fill="#334155">
+            Richesse dialogue &amp; Contrôle métier / sécurité RBAC →
+          </text>
+          <text x="24" y="150" text-anchor="middle" font-size="12" font-weight="700" fill="#334155" transform="rotate(-90 24 150)">
+            Performance (faible latence) &amp; Coût maîtrisé →
+          </text>
+
+          <!-- Option B -->
+          <circle cx="220" cy="78" r="20" fill="#fef3c7" stroke="#d97706" stroke-width="2.5"/>
+          <text x="220" y="83" text-anchor="middle" font-size="13" font-weight="800" fill="#92400e">B</text>
+          <text x="220" y="114" text-anchor="middle" font-size="11.5" font-weight="600" fill="#334155">RAG Statique</text>
+          <text x="220" y="128" text-anchor="middle" font-size="10.5" fill="#64748b">Rapide mais trop rigide</text>
+
+          <!-- Option A -->
+          <circle cx="340" cy="185" r="20" fill="#fee2e2" stroke="#b91c1c" stroke-width="2.5"/>
+          <text x="340" y="190" text-anchor="middle" font-size="13" font-weight="800" fill="#991b1b">A</text>
+          <text x="340" y="220" text-anchor="middle" font-size="11.5" font-weight="600" fill="#334155">ReAct libre</text>
+          <text x="340" y="234" text-anchor="middle" font-size="10.5" fill="#64748b">Boucles lentes &amp; non bornées</text>
+
+          <!-- Option C -->
+          <circle cx="515" cy="222" r="20" fill="#fee2e2" stroke="#b91c1c" stroke-width="2.5"/>
+          <text x="515" y="227" text-anchor="middle" font-size="13" font-weight="800" fill="#991b1b">C</text>
+          <text x="515" y="254" text-anchor="middle" font-size="11.5" font-weight="600" fill="#334155">Essaim autonome</text>
+          <text x="515" y="266" text-anchor="middle" font-size="10.5" fill="#64748b">Coût &amp; latence prohibitifs</text>
+
+          <!-- Option D (Winner) -->
+          <circle cx="590" cy="95" r="26" fill="#13795b" stroke="#0d5c45" stroke-width="3"/>
+          <text x="590" y="101" text-anchor="middle" font-size="15" font-weight="800" fill="#ffffff">D</text>
+          <text x="590" y="137" text-anchor="middle" font-size="12" font-weight="800" fill="#0d5c45">Hybride LangGraph + Backend</text>
+          <text x="590" y="152" text-anchor="middle" font-size="10.5" fill="#13795b">Optimal : 1–2 LLM + Outils stricts + HITL</text>
+        </svg>
+      </div>
+    </section>
+
+    <!-- 3. ARCHITECTURE TECHNIQUE RETENUE -->
+    <section id="architecture" class="card">
+      <p class="eyebrow">3. Vue d'ensemble du système</p>
+      <h2>Schéma de l'architecture hybride retenue (Option D)</h2>
+      <p class="section-intro">
+        Le backend <strong>FastAPI</strong> reste l'unique point d'entrée : il authentifie, court-circuite le LLM
+        pour les opérations purement transactionnelles, et pilote un graphe <strong>LangGraph</strong> borné uniquement
+        lorsqu'une compréhension conversationnelle est requise.
+      </p>
+
+      <div class="diagram-box" aria-label="Schéma de l'architecture hybride SmartCampus AI">
+        <svg viewBox="0 0 960 540" width="960" height="540" role="img">
+          <title>Architecture cible Hybride LangGraph + FastAPI + PostgreSQL/pgvector + Celery + HITL</title>
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+            </marker>
+            <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#13795b"/>
+            </marker>
+            <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#b45309"/>
+            </marker>
+          </defs>
+
+          <!-- Background zones -->
+          <rect x="18" y="16" width="924" height="72" rx="12" fill="#eef4fc" stroke="#bfd3f2"/>
+          <text x="34" y="37" font-size="11" font-weight="800" fill="#1d5bbf">COUCHE CLIENT · NEXT.JS</text>
+
+          <rect x="18" y="106" width="924" height="78" rx="12" fill="#e8f7f1" stroke="#a7decb"/>
+          <text x="34" y="127" font-size="11" font-weight="800" fill="#13795b">GARDE D'ENTRÉE · FASTAPI (AUTH ARGON2/JWT · RBAC · VALIDATION PYDANTIC)</text>
+
+          <rect x="18" y="202" width="600" height="196" rx="12" fill="#f1eefe" stroke="#c8bef8"/>
+          <text x="34" y="223" font-size="11" font-weight="800" fill="#5b45d6">ORCHESTRATION AGENTIQUE BORNÉE · LANGGRAPH (1 À 2 APPELS LLM MAX / TOUR)</text>
+
+          <rect x="636" y="202" width="306" height="196" rx="12" fill="#fef3c7" stroke="#f5cb6e"/>
+          <text x="652" y="223" font-size="11" font-weight="800" fill="#b45309">VALIDATIONS HUMAINES (HITL)</text>
+
+          <rect x="18" y="416" width="924" height="106" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+          <text x="34" y="437" font-size="11" font-weight="800" fill="#334155">DONNÉES, OUTILS DÉTERMINISTES &amp; TRAITEMENTS ASYNCHRONES</text>
+
+          <!-- Client boxes -->
+          <rect x="44" y="46" width="270" height="32" rx="8" fill="#ffffff" stroke="#93b4eb"/>
+          <text x="179" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#14233c">Visiteur (sans compte · jeton invité)</text>
+
+          <rect x="345" y="46" width="270" height="32" rx="8" fill="#ffffff" stroke="#93b4eb"/>
+          <text x="480" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#14233c">Candidat (JWT · dossiers &amp; chat)</text>
+
+          <rect x="646" y="46" width="270" height="32" rx="8" fill="#ffffff" stroke="#93b4eb"/>
+          <text x="781" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#14233c">Responsable (IIT/ISB + permissions)</text>
+
+          <!-- FastAPI Layer -->
+          <rect x="44" y="138" width="420" height="36" rx="8" fill="#13795b"/>
+          <text x="254" y="160" text-anchor="middle" font-size="12" font-weight="700" fill="#ffffff">Flux Conversationnel (REST / SSE) → Contexte Utilisateur Injecté</text>
+
+          <rect x="492" y="138" width="424" height="36" rx="8" fill="#ffffff" stroke="#13795b" stroke-width="1.5"/>
+          <text x="704" y="160" text-anchor="middle" font-size="12" font-weight="700" fill="#0f6850">Actions Transactionnelles Directes (0 LLM : Auth, Claim, Upload, RDV, Décisions)</text>
+
+          <!-- LangGraph Nodes -->
+          <rect x="40" y="240" width="250" height="54" rx="10" fill="#5b45d6"/>
+          <text x="165" y="263" text-anchor="middle" font-size="12.5" font-weight="800" fill="#ffffff">1. Superviseur / Routeur</text>
+          <text x="165" y="280" text-anchor="middle" font-size="10.5" fill="#e6e2fd">Langue (fr/ar-tn/arabizi) + Intention + Profil</text>
+
+          <rect x="330" y="240" width="265" height="54" rx="10" fill="#ffffff" stroke="#7c66eb" stroke-width="1.5"/>
+          <text x="462" y="262" text-anchor="middle" font-size="12" font-weight="700" fill="#4c35c4">Repli Dialecte (Règle SA-34)</text>
+          <text x="462" y="279" text-anchor="middle" font-size="10.5" fill="#52647e">1er échec : reformuler · 2e : human_handoff</text>
+
+          <!-- Specialists -->
+          <rect x="40" y="318" width="128" height="62" rx="9" fill="#ffffff" stroke="#5b45d6" stroke-width="1.5"/>
+          <text x="104" y="341" text-anchor="middle" font-size="11.5" font-weight="700" fill="#4c35c4">Info (RAG)</text>
+          <text x="104" y="357" text-anchor="middle" font-size="10" fill="#52647e">Docs published</text>
+          <text x="104" y="370" text-anchor="middle" font-size="10" fill="#52647e">+ citations</text>
+
+          <rect x="180" y="318" width="128" height="62" rx="9" fill="#ffffff" stroke="#5b45d6" stroke-width="1.5"/>
+          <text x="244" y="341" text-anchor="middle" font-size="11.5" font-weight="700" fill="#4c35c4">Orientation</text>
+          <text x="244" y="357" text-anchor="middle" font-size="10" fill="#52647e">Profil ↔ Catalogue</text>
+          <text x="244" y="370" text-anchor="middle" font-size="10" fill="#52647e">Recommandations</text>
+
+          <rect x="320" y="318" width="134" height="62" rx="9" fill="#ffffff" stroke="#5b45d6" stroke-width="1.5"/>
+          <text x="387" y="341" text-anchor="middle" font-size="11.5" font-weight="700" fill="#4c35c4">Préinscription</text>
+          <text x="387" y="357" text-anchor="middle" font-size="10" fill="#52647e">Brouillon + QCM</text>
+          <text x="387" y="370" text-anchor="middle" font-size="10" fill="#52647e">(Candidat seul)</text>
+
+          <rect x="466" y="318" width="128" height="62" rx="9" fill="#ffffff" stroke="#5b45d6" stroke-width="1.5"/>
+          <text x="530" y="341" text-anchor="middle" font-size="11.5" font-weight="700" fill="#4c35c4">Suivi &amp; RDV</text>
+          <text x="530" y="357" text-anchor="middle" font-size="10" fill="#52647e">État dossier</text>
+          <text x="530" y="370" text-anchor="middle" font-size="10" fill="#52647e">&amp; synthèses</text>
+
+          <!-- HITL boxes -->
+          <rect x="654" y="242" width="270" height="42" rx="8" fill="#ffffff" stroke="#d97706"/>
+          <text x="789" y="261" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">Candidat : Consentements explicites</text>
+          <text x="789" y="276" text-anchor="middle" font-size="10" fill="#78350f">Claim session · Soumission · Confirmation RDV</text>
+
+          <rect x="654" y="294" width="270" height="42" rx="8" fill="#ffffff" stroke="#d97706"/>
+          <text x="789" y="313" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">Responsable : Décisions motivées</text>
+          <text x="789" y="328" text-anchor="middle" font-size="10" fill="#78350f">Équivalence · Avis entretien · Recos · Clôtures</text>
+
+          <rect x="654" y="346" width="270" height="40" rx="8" fill="#ffffff" stroke="#d97706"/>
+          <text x="789" y="365" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">Admin / Direction : Sources &amp; Handoff</text>
+          <text x="789" y="379" text-anchor="middle" font-size="10" fill="#78350f">Publication docs RAG · Revue catalogue · Escalades</text>
+
+          <!-- Bottom Infrastructure -->
+          <rect x="40" y="452" width="210" height="54" rx="9" fill="#f1f5f9" stroke="#64748b"/>
+          <text x="145" y="476" text-anchor="middle" font-size="12" font-weight="700" fill="#14233c">Serveur LLM (Ollama / vLLM)</text>
+          <text x="145" y="493" text-anchor="middle" font-size="10.5" fill="#52647e">qwen3:8b primaire · aya fallback</text>
+
+          <rect x="270" y="452" width="225" height="54" rx="9" fill="#f1f5f9" stroke="#64748b"/>
+          <text x="382" y="476" text-anchor="middle" font-size="12" font-weight="700" fill="#14233c">PostgreSQL + pgvector</text>
+          <text x="382" y="493" text-anchor="middle" font-size="10.5" fill="#52647e">SQL métier · Vecteurs · Audit</text>
+
+          <rect x="515" y="452" width="205" height="54" rx="9" fill="#f1f5f9" stroke="#64748b"/>
+          <text x="617" y="476" text-anchor="middle" font-size="12" font-weight="700" fill="#14233c">Celery + Redis</text>
+          <text x="617" y="493" text-anchor="middle" font-size="10.5" fill="#52647e">Whisper · OCR · Indexation · Relances</text>
+
+          <rect x="740" y="452" width="180" height="54" rx="9" fill="#f1f5f9" stroke="#64748b"/>
+          <text x="830" y="476" text-anchor="middle" font-size="12" font-weight="700" fill="#14233c">Stockage S3 (SeaweedFS)</text>
+          <text x="830" y="493" text-anchor="middle" font-size="10.5" fill="#52647e">Pièces privées · Audios · PDFs</text>
+
+          <!-- Arrows -->
+          <line x1="254" y1="88" x2="254" y2="138" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+          <line x1="704" y1="88" x2="704" y2="138" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+          <line x1="165" y1="174" x2="165" y2="238" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+          <line x1="290" y1="267" x2="328" y2="267" stroke="#5b45d6" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
+          <line x1="165" y1="294" x2="104" y2="316" stroke="#5b45d6" stroke-width="1.6" marker-end="url(#arrow)"/>
+          <line x1="165" y1="294" x2="244" y2="316" stroke="#5b45d6" stroke-width="1.6" marker-end="url(#arrow)"/>
+          <line x1="165" y1="294" x2="387" y2="316" stroke="#5b45d6" stroke-width="1.6" marker-end="url(#arrow)"/>
+          <line x1="165" y1="294" x2="530" y2="316" stroke="#5b45d6" stroke-width="1.6" marker-end="url(#arrow)"/>
+          <line x1="145" y1="380" x2="145" y2="450" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+          <line x1="382" y1="380" x2="382" y2="450" stroke="#13795b" stroke-width="1.8" marker-end="url(#arrow-green)"/>
+          <line x1="704" y1="174" x2="704" y2="240" stroke="#b45309" stroke-width="1.8" marker-end="url(#arrow-amber)"/>
+          <line x1="789" y1="386" x2="460" y2="450" stroke="#13795b" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#arrow-green)"/>
+          <line x1="617" y1="452" x2="497" y2="479" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+        </svg>
+      </div>
+    </section>
+
+    <!-- 4. MATRICE DES 3 RESPONSABILITES -->
+    <section id="responsabilites" class="card">
+      <p class="eyebrow">4. Frontière stricte des rôles</p>
+      <h2>Qui décide quoi ? Agent IA vs Backend vs Humain</h2>
+      <p class="section-intro">
+        Règle d'or de SmartCampus AI : <strong>l'agent IA propose et explique</strong>, <strong>le Backend vérifie et exécute de façon déterministe</strong>,
+        et <strong>l'humain valide toute décision engageante</strong>.
+      </p>
+
+      <div class="pillars-grid">
+        <!-- AGENT -->
+        <div class="pillar">
+          <div class="pillar-head agent">
+            <h3>🤖 Confié à l'Agent IA</h3>
+            <p>Compréhension, recherche ancrée &amp; propositions</p>
+          </div>
+          <div class="pillar-body">
+            <div class="pillar-item">
+              <strong>Détection langue &amp; style</strong>
+              <span>Français, arabe tunisien (<code>ar-tn</code>), Arabizi, mixte (<code>fr-tn</code>).</span>
+            </div>
+            <div class="pillar-item">
+              <strong>Routage d'intention (1 tour)</strong>
+              <span>Choix d'un spécialiste unique (RAG, Orientation, Préinscription/QCM, Suivi).</span>
+            </div>
+            <div class="pillar-item">
+              <strong>Gestion d'ambiguïté (SA-34)</strong>
+              <span>Ne jamais inventer : demander reformulation (×1) puis proposer <code>human_handoff</code> (×2).</span>
+            </div>
+            <div class="pillar-item">
+              <strong>Extraction de profil (proposée)</strong>
+              <span>Pré-remplit niveau, matières, intérêts, objectifs et contraintes pour confirmation.</span>
+            </div>
+            <div class="pillar-item">
+              <strong>Réponse RAG citée &amp; recommandations</strong>
+              <span>Formule la réponse avec <code>document_id</code> + page ou indique « non disponible ».</span>
+            </div>
+            <div class="pillar-item">
+              <strong>Génération QCM &amp; synthèses</strong>
+              <span>Génère les questions du QCM et prépare le résumé d'entretien pour le responsable.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- BACKEND -->
+        <div class="pillar">
+          <div class="pillar-head backend">
+            <h3>⚙️ Réalisé par le Backend</h3>
+            <p>Sécurité, vérité métier, calculs &amp; exécution SQL</p>
+          </div>
+          <div class="pillar-body">
+            <div class="pillar-item">
+              <strong>Auth Argon2 / JWT &amp; RBAC</strong>
+              <span>Identité tirée uniquement du jeton ; périmètre <code>institution_id</code> + <code>StaffPermission</code>.</span>
+            </div>
+            <div class="pillar-item">
+              <strong>Isolation des outils par rôle</strong>
+              <span>Un visiteur sans compte n'a aucun outil dossier/dépôt ; ses données restent en <code>visitor_session</code>.</span>
+            </div>
+            <div class="pillar-item">
+              <strong>Défense anti-injection &amp; résilience</strong>
+              <span>Contenu des pièces/messages traité comme donnée non fiable ; fallback <code>qwen3:8b → aya</code>.</span>
+            </div>
+            <div class="pillar-item">
+              <strong>RAG &amp; Catalogue officiels</strong>
+              <span>SQL exact sur frais/prérequis + <code>pgvector</code> filtré sur <code>status = 'published'</code> uniquement.</span>
+            </div>
+            <div class="pillar-item">
+              <strong>Machines à états &amp; score QCM</strong>
+              <span>Transitions valides, unicité dossier/créneau, calcul déterministe du score QCM.</span>
+            </div>
+            <div class="pillar-item">
+              <strong>Journal d'audit &amp; tâches Celery</strong>
+              <span><code>RequestStatusHistory</code> immuable, Whisper audio, OCR/extraction et file de relances.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- HUMAIN -->
+        <div class="pillar">
+          <div class="pillar-head human">
+            <h3>🧑‍⚖️ Validations Humaines (HITL)</h3>
+            <p>Aucun engagement juridique ou académique automatisé</p>
+          </div>
+          <div class="pillar-body">
+            <div class="pillar-item">
+              <strong>Candidat — Rattachement &amp; Soumission</strong>
+              <span>Accord explicite pour associer la session invitée ; consentement avant <code>SOUMISE</code> et sur RDV.</span>
+            </div>
+            <div class="pillar-item">
+              <strong>Responsable académique — Équivalence</strong>
+              <span>Vérifie les pièces (<code>INCOMPLETE</code>/<code>EN_EVALUATION</code>) et décide avec <strong>motif obligatoire</strong>.</span>
+            </div>
+            <div class="pillar-item">
+              <strong>Responsable académique — Recommandations</strong>
+              <span>Confirme ou ajuste les formations suggérées par l'IA dans son périmètre IIT/ISB.</span>
+            </div>
+            <div class="pillar-item">
+              <strong>Responsable d'entretien — Admission</strong>
+              <span>Mène l'entretien et saisit observations + avis (<code>FAVORABLE</code> / <code>DEFAVORABLE</code>).</span>
+            </div>
+            <div class="pillar-item">
+              <strong>Administration — Sources &amp; Clôtures</strong>
+              <span>Publie/retire les documents RAG, valide les fiches scrapées et approuve l'abandon après relance.</span>
+            </div>
+            <div class="pillar-item">
+              <strong>Responsable — Escalade <code>handoff</code></strong>
+              <span>Prend en charge les demandes complexes ou les doubles incompréhensions linguistiques.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. PARCOURS CONCRETS INTERACTIFS -->
+    <section id="parcours" class="card">
+      <p class="eyebrow">5. Pour suivre facilement</p>
+      <h2>Comment cela fonctionne étape par étape ?</h2>
+      <p class="section-intro">
+        Sélectionnez un scénario concret pour voir exactement ce que font <strong>l'Agent</strong>, le <strong>Backend</strong> et <strong>l'Humain</strong> à chaque étape.
+      </p>
+
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="j1" role="tab" aria-selected="true">1. Visiteur en Arabizi → Candidat</button>
+        <button class="tab-btn" data-tab="j2" role="tab" aria-selected="false">2. Préinscription, QCM &amp; Entretien</button>
+        <button class="tab-btn" data-tab="j3" role="tab" aria-selected="false">3. Demande d'équivalence</button>
+      </div>
+
+      <div id="j1" class="journey-panel active">
+        <div class="steps-flow">
+          <div class="flow-step">
+            <span class="step-tag tag-backend">Backend</span>
+            <h4>1. Accès libre visiteur</h4>
+            <p>Crée une <code>visitor_session</code> anonyme (jeton temporaire 24h, plafond 100 messages). Aucun outil dossier exposé.</p>
+          </div>
+          <div class="flow-step">
+            <span class="step-tag tag-agent">Agent IA</span>
+            <h4>2. Compréhension &amp; RAG</h4>
+            <p>Comprend l'Arabizi (« chnowa frais génie info ? »), interroge le catalogue/RAG <code>published</code> et répond avec sources.</p>
+          </div>
+          <div class="flow-step">
+            <span class="step-tag tag-agent">Agent IA</span>
+            <h4>3. Repli si ambiguïté</h4>
+            <p>Si le message est trop flou, demande de reformuler en français (×1) ; au 2e échec, propose un contact humain.</p>
+          </div>
+          <div class="flow-step">
+            <span class="step-tag tag-human">Humain (Candidat)</span>
+            <h4>4. Compte &amp; accord explicite</h4>
+            <p>Le visiteur s'inscrit ou se connecte, puis donne son accord explicite pour associer son historique.</p>
+          </div>
+          <div class="flow-step">
+            <span class="step-tag tag-backend">Backend</span>
+            <h4>5. Vérification &amp; migration</h4>
+            <p>Vérifie le <code>visitor_access_token</code> en temps constant et copie les messages vers <code>conversation</code> permanente.</p>
+          </div>
+        </div>
+      </div>
+
+      <div id="j2" class="journey-panel">
+        <div class="steps-flow">
+          <div class="flow-step">
+            <span class="step-tag tag-agent">Agent IA</span>
+            <h4>1. Orientation &amp; brouillon</h4>
+            <p>Propose des formations adaptées et prépare le brouillon (<code>BROUILLON</code>) sans pouvoir soumettre seul.</p>
+          </div>
+          <div class="flow-step">
+            <span class="step-tag tag-human">Humain (Candidat)</span>
+            <h4>2. Consentement &amp; soumission</h4>
+            <p>Vérifie son dossier et coche son consentement explicite (<code>consent_at</code>) pour passer à <code>SOUMISE</code>.</p>
+          </div>
+          <div class="flow-step">
+            <span class="step-tag tag-agent">Agent + Backend</span>
+            <h4>3. QCM ciblé &amp; score</h4>
+            <p>L'agent génère les questions ciblées ; le Backend enregistre les réponses et calcule le score de façon déterministe.</p>
+          </div>
+          <div class="flow-step">
+            <span class="step-tag tag-agent">Agent IA</span>
+            <h4>4. Synthèse d'entretien</h4>
+            <p>Résume profil, conversation et QCM dans <code>Interview.preparation_summary</code> (état <code>A_PREPARER → PRET</code>).</p>
+          </div>
+          <div class="flow-step">
+            <span class="step-tag tag-human">Humain (Responsable)</span>
+            <h4>5. Avis final motivé</h4>
+            <p>Le responsable mène l'entretien, saisit ses observations et l'avis <code>FAVORABLE</code>/<code>DEFAVORABLE</code> (→ <code>ADMISE</code>/<code>REFUSEE</code>).</p>
+          </div>
+        </div>
+      </div>
+
+      <div id="j3" class="journey-panel">
+        <div class="steps-flow">
+          <div class="flow-step">
+            <span class="step-tag tag-backend">Backend + Celery</span>
+            <h4>1. Dépôt sécurisé des pièces</h4>
+            <p>Upload PDF/JPG/PNG (10 Mo max) sur S3 privé, vérification MIME/taille, extraction texte OCR en arrière-plan.</p>
+          </div>
+          <div class="flow-step">
+            <span class="step-tag tag-human">Humain (Candidat)</span>
+            <h4>2. Soumission motivée</h4>
+            <p>Le candidat confirme la formation cible et soumet avec consentement (unicité vérifiée par le Backend).</p>
+          </div>
+          <div class="flow-step">
+            <span class="step-tag tag-human">Humain (Académique)</span>
+            <h4>3. Vérification des pièces</h4>
+            <p>Le responsable du même établissement (IIT ou ISB) valide les pièces ou passe en <code>INCOMPLETE</code>.</p>
+          </div>
+          <div class="flow-step">
+            <span class="step-tag tag-agent">Agent IA</span>
+            <h4>4. Comparaison assistée</h4>
+            <p>Compare les acquis du relevé au programme officiel ciblé et produit une synthèse comparative non contraignante.</p>
+          </div>
+          <div class="flow-step">
+            <span class="step-tag tag-human">Humain (Académique)</span>
+            <h4>5. Décision officielle</h4>
+            <p>Prononce <code>ACCEPTEE</code>, <code>PARTIELLE</code> ou <code>REFUSEE</code> avec <code>decision_reason</code> obligatoire et journalisation.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. PLAN D'INTEGRATION -->
+    <section id="roadmap" class="card">
+      <p class="eyebrow">6. Trajectoire d'implémentation</p>
+      <h2>Alignement avec le dépôt et prochaines étapes</h2>
+      <div class="roadmap">
+        <div class="phase done">
+          <span class="badge badge-ok">Déjà en place</span>
+          <h3>Socle API, Auth &amp; LLM</h3>
+          <ul>
+            <li>FastAPI, PostgreSQL/pgvector &amp; schéma SA-12/13/14/17</li>
+            <li>Auth Argon2/JWT, RBAC &amp; claim explicite de session</li>
+            <li>Catalogue public &amp; routeur LLM <code>qwen3:8b → aya</code></li>
+            <li>Chat visiteur avec mémoire glissante (SA-37)</li>
+          </ul>
+        </div>
+        <div class="phase next">
+          <span class="badge" style="background:var(--blue-soft); color:var(--blue);">Étape 1</span>
+          <h3>Superviseur LangGraph + RAG</h3>
+          <ul>
+            <li>Graphe borné (<code>route_and_extract</code> → spécialiste unique)</li>
+            <li>Recherche <code>pgvector</code> filtrée sur <code>status='published'</code></li>
+            <li>Citations sources obligatoires &amp; règle repli SA-34</li>
+          </ul>
+        </div>
+        <div class="phase next">
+          <span class="badge" style="background:var(--blue-soft); color:var(--blue);">Étape 2</span>
+          <h3>Outils typés par rôle</h3>
+          <ul>
+            <li>Adaptateurs lecture/brouillon héritant du <code>CurrentUser</code></li>
+            <li>Aucune exposition d'outils candidat aux visiteurs</li>
+            <li>Recommandations &amp; génération QCM ciblée</li>
+          </ul>
+        </div>
+        <div class="phase next">
+          <span class="badge" style="background:var(--blue-soft); color:var(--blue);">Étape 3</span>
+          <h3>Celery + Workflows HITL</h3>
+          <ul>
+            <li>Workers Whisper, OCR &amp; indexation <code>document_sync_job</code></li>
+            <li>Endpoints de décision responsables &amp; synthèses d'entretien</li>
+            <li>Relances automatisées avec validation humaine avant clôture</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer>
+    SmartCampus AI — Documentation d'architecture agentique · Référence : <code>docs/agentic_architecture.md</code>
+  </footer>
+
+  <script>
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll(".tab-btn").forEach((b) => {
+          b.classList.toggle("active", b === btn);
+          b.setAttribute("aria-selected", b === btn ? "true" : "false");
+        });
+        document.querySelectorAll(".journey-panel").forEach((panel) => {
+          panel.classList.toggle("active", panel.id === target);
+        });
+      });
+    });
+  </script>
+</body>
+</html>

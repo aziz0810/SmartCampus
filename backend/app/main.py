@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.api.agent import agent_router, conversation_agent_router, visitor_agent_router
 from app.api.auth import router as auth_router
 from app.api.candidates import router as candidates_router
 from app.api.catalog import router as catalog_router
@@ -35,8 +36,11 @@ app.add_middleware(
     expose_headers=["X-Request-ID"],
 )
 app.include_router(visitor_sessions_router)
+app.include_router(visitor_agent_router)
 app.include_router(auth_router)
 app.include_router(conversations_router)
+app.include_router(conversation_agent_router)
+app.include_router(agent_router)
 app.include_router(candidates_router)
 app.include_router(catalog_router)
 app.include_router(requests_router)

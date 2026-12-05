@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartCampus AI — Orientation Personnalisée &amp; Configuration des Outils</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --soft: #f8fafd;
+      --ink: #14233c;
+      --muted: #52647e;
+      --line: #d9e2ef;
+      --blue: #1d5bbf;
+      --blue-soft: #eaf1fd;
+      --indigo: #5b45d6;
+      --indigo-soft: #f1eefe;
+      --emerald: #13795b;
+      --emerald-soft: #e8f7f1;
+      --amber: #b45309;
+      --amber-soft: #fef3c7;
+      --rose: #b91c1c;
+      --rose-soft: #fee2e2;
+      --shadow: 0 12px 30px rgba(20, 35, 60, 0.07);
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      line-height: 1.6;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line);
+    }
+    .topbar-inner {
+      width: min(1140px, 100% - 2rem);
+      margin: 0 auto;
+      padding: 0.75rem 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+    .brand { font-weight: 800; color: var(--blue); font-size: 0.95rem; }
+    .nav { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+    .nav a {
+      text-decoration: none;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.85rem;
+      padding: 0.35rem 0.65rem;
+      border-radius: 999px;
+    }
+    .nav a:hover { background: var(--blue-soft); color: var(--blue); }
+
+    .container {
+      width: min(1140px, 100% - 2rem);
+      margin: 0 auto;
+      padding: 2rem 0 4rem;
+      display: grid;
+      gap: 2rem;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: clamp(1.25rem, 3vw, 2.25rem);
+      box-shadow: var(--shadow);
+    }
+    .hero {
+      background: linear-gradient(135deg, #102547 0%, #1d5bbf 60%, #13795b 100%);
+      color: #fff;
+      border: none;
+    }
+    .eyebrow {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--blue);
+      margin: 0 0 0.35rem;
+    }
+    .hero .eyebrow { color: #b7e4d8; }
+    h1 { margin: 0.2rem 0 0.75rem; font-size: clamp(1.7rem, 4vw, 2.55rem); line-height: 1.15; }
+    h2 { margin: 0 0 0.5rem; font-size: clamp(1.3rem, 2.5vw, 1.7rem); }
+    h3 { margin: 1.15rem 0 0.5rem; font-size: 1.05rem; }
+    .lead { color: #e7f0fd; max-width: 72ch; margin: 0 0 1.4rem; font-size: 1.03rem; }
+    .intro { color: var(--muted); max-width: 76ch; margin: 0 0 1.25rem; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 0.9rem;
+    }
+    .kpi {
+      background: rgba(255, 255, 255, 0.13);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: 12px;
+      padding: 0.9rem 1rem;
+    }
+    .kpi strong { display: block; font-size: 1.3rem; margin-bottom: 0.15rem; }
+    .kpi span { font-size: 0.84rem; color: #e2eefc; }
+
+    .diagram-box {
+      background: var(--soft);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 1rem;
+      overflow-x: auto;
+      margin: 1rem 0;
+    }
+    .diagram-box svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1.2rem;
+    }
+    .subcard {
+      background: var(--soft);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 1.1rem;
+    }
+    .subcard h3 { margin-top: 0; }
+
+    .pill-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; }
+    .pill {
+      padding: 0.35rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.83rem;
+      font-weight: 700;
+      border: 1px solid var(--line);
+      background: var(--soft);
+    }
+    .pill.blue { background: var(--blue-soft); color: var(--blue); border-color: #bfd3f2; }
+    .pill.green { background: var(--emerald-soft); color: var(--emerald); border-color: #a7decb; }
+    .pill.amber { background: var(--amber-soft); color: var(--amber); border-color: #f5cb6e; }
+    .pill.indigo { background: var(--indigo-soft); color: var(--indigo); border-color: #c8bef8; }
+
+    .bar-row { margin: 0.7rem 0; }
+    .bar-head { display: flex; justify-content: space-between; font-size: 0.86rem; font-weight: 600; margin-bottom: 0.2rem; }
+    .bar-track { height: 11px; background: #e3ebf6; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; }
+
+    .tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0; }
+    .tab-btn {
+      border: 1px solid var(--line);
+      background: var(--soft);
+      color: var(--ink);
+      padding: 0.55rem 0.95rem;
+      border-radius: 999px;
+      font: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .demo-panel { display: none; border: 1px solid var(--line); border-radius: 12px; padding: 1.1rem; background: var(--soft); }
+    .demo-panel.active { display: block; }
+
+    .callout {
+      padding: 0.95rem 1.1rem;
+      border-radius: 10px;
+      border-left: 4px solid var(--blue);
+      background: var(--blue-soft);
+      margin-top: 0.75rem;
+    }
+    .callout.amber { border-left-color: var(--amber); background: var(--amber-soft); }
+    .callout.green { border-left-color: var(--emerald); background: var(--emerald-soft); }
+    .callout.rose { border-left-color: var(--rose); background: var(--rose-soft); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; margin-top: 0.75rem; }
+    th, td { text-align: left; padding: 0.7rem 0.75rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { background: var(--soft); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    .table-wrap { overflow-x: auto; }
+    code { background: #eef2f8; padding: 0.12rem 0.35rem; border-radius: 5px; font-size: 0.85em; }
+
+    footer { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 1rem 0 2.5rem; }
+    @media print { .topbar { display: none; } .card { box-shadow: none; } .demo-panel { display: block !important; margin-bottom: 0.75rem; } }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">SmartCampus AI · Parcours d'Orientation &amp; Gouvernance Outils</div>
+      <nav class="nav" aria-label="Navigation">
+        <a href="#orientation">1. Parcours d'orientation</a>
+        <a href="#scoring">2. Calcul &amp; Explications</a>
+        <a href="#exemples">3. Exemples interactifs</a>
+        <a href="#config">4. Config Outils &amp; Sources</a>
+        <a href="#api">5. API &amp; Écrans</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- HERO -->
+    <section class="card hero">
+      <p class="eyebrow">Guide visuel · Tâches Sprint 2 réalisées</p>
+      <h1>Orientation personnalisée &amp; Configuration des outils de l'agent</h1>
+      <p class="lead">
+        Deux nouvelles capacités clés ont été intégrées à SmartCampus AI : un moteur d'orientation qui vérifie si le profil du candidat est complet avant de le comparer aux prérequis officiels, et un panneau de contrôle permettant aux responsables d'activer ou restreindre les sources et outils de l'agent en direct.
+      </p>
+      <div class="kpi-grid">
+        <div class="kpi">
+          <strong>4 critères obligatoires</strong>
+          <span>Diplôme · Niveau · Domaine · Objectifs (question ciblée si un champ manque)</span>
+        </div>
+        <div class="kpi">
+          <strong>Score expliqué / 100</strong>
+          <span>Comparaison transparente aux prérequis, voies d'admission &amp; moyenne minimale</span>
+        </div>
+        <div class="kpi">
+          <strong>5 sources + 11 outils</strong>
+          <span>Autorisés ou désactivés par les responsables, appliqués immédiatement à l'agent</span>
+        </div>
+        <div class="kpi">
+          <strong>Double interface</strong>
+          <span>Disponible dans le Chat Agent, l'Espace Candidat et le Dashboard Responsable</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1. PARCOURS D'ORIENTATION -->
+    <section id="orientation" class="card">
+      <p class="eyebrow">Tâche 1 · Parcours d'orientation personnalisée</p>
+      <h2>Comment l'agent (et l'API) guident le candidat étape par étape</h2>
+      <p class="intro">
+        Le système vérifie d'abord les <strong>4 informations essentielles</strong> (en fusionnant automatiquement ce qui est déjà enregistré dans <code>CandidateProfile</code> pour les candidats connectés). Si une information manque, il <strong>pose une question précise</strong> au lieu de deviner.
+      </p>
+
+      <div class="pill-row">
+        <span class="pill blue">1. Diplôme (Bac, Prépa, Licence…)</span>
+        <span class="pill blue">2. Niveau (Terminale, Bac+2, Bac+3…)</span>
+        <span class="pill blue">3. Domaine (Informatique, IA, Gestion…)</span>
+        <span class="pill blue">4. Objectifs (Ingénieur, Master, Carrière…)</span>
+        <span class="pill indigo">+ Optionnels : Moyenne /20 · Établissement (IIT/ISB)</span>
+      </div>
+
+      <div class="diagram-box" aria-label="Diagramme du parcours d'orientation personnalisée">
+        <svg viewBox="0 0 920 310" width="920" height="310" role="img">
+          <title>Flux du parcours d'orientation personnalisée</title>
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+            </marker>
+            <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#13795b"/>
+            </marker>
+            <marker id="arr-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#b45309"/>
+            </marker>
+          </defs>
+
+          <rect x="0" y="0" width="920" height="310" fill="#f8fafd" rx="12"/>
+
+          <!-- Step 1 -->
+          <rect x="24" y="105" width="185" height="90" rx="12" fill="#eaf1fd" stroke="#1d5bbf" stroke-width="2"/>
+          <text x="116" y="135" text-anchor="middle" font-size="12.5" font-weight="800" fill="#1d5bbf">1. Collecte Profil</text>
+          <text x="116" y="155" text-anchor="middle" font-size="11" fill="#334155">Chat ou CandidateProfile</text>
+          <text x="116" y="173" text-anchor="middle" font-size="10.5" fill="#52647e">Diplôme · Niveau · Domaine · But</text>
+
+          <!-- Decision diamond-like box -->
+          <rect x="255" y="100" width="190" height="100" rx="14" fill="#ffffff" stroke="#5b45d6" stroke-width="2.5"/>
+          <text x="350" y="135" text-anchor="middle" font-size="12.5" font-weight="800" fill="#5b45d6">2. Profil complet ?</text>
+          <text x="350" y="155" text-anchor="middle" font-size="11" fill="#334155">Les 4 champs requis</text>
+          <text x="350" y="172" text-anchor="middle" font-size="11" fill="#334155">sont-ils renseignés ?</text>
+
+          <!-- Incomplete branch (top right) -->
+          <rect x="505" y="24" width="385" height="92" rx="12" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+          <text x="525" y="50" font-size="12.5" font-weight="800" fill="#b45309">NON → Question ciblée (HTTP 409 / Relance Agent)</text>
+          <text x="525" y="72" font-size="11.5" fill="#78350f">• Liste exacte des champs manquants (ex: domaine, objectifs)</text>
+          <text x="525" y="92" font-size="11.5" fill="#78350f">• Aucune recommandation inventée tant que le profil est incomplet</text>
+
+          <!-- Complete branch (bottom right) -->
+          <rect x="505" y="148" width="185" height="130" rx="12" fill="#e8f7f1" stroke="#13795b" stroke-width="2"/>
+          <text x="597" y="175" text-anchor="middle" font-size="12.5" font-weight="800" fill="#13795b">OUI → Comparaison</text>
+          <text x="597" y="197" text-anchor="middle" font-size="11" fill="#334155">Voies d'admission</text>
+          <text x="597" y="215" text-anchor="middle" font-size="11" fill="#334155">Qualifications acceptées</text>
+          <text x="597" y="233" text-anchor="middle" font-size="11" fill="#334155">Prérequis &amp; Spécialités</text>
+          <text x="597" y="251" text-anchor="middle" font-size="11" fill="#334155">Moyenne min. &amp; Tarifs</text>
+
+          <rect x="720" y="148" width="175" height="130" rx="12" fill="#13795b"/>
+          <text x="807" y="178" text-anchor="middle" font-size="12.5" font-weight="800" fill="#ffffff">3. Recommandations</text>
+          <text x="807" y="200" text-anchor="middle" font-size="11" fill="#dcfce7">Classées par score /100</text>
+          <text x="807" y="220" text-anchor="middle" font-size="11" fill="#dcfce7">Statut d'éligibilité</text>
+          <text x="807" y="240" text-anchor="middle" font-size="11" fill="#dcfce7">Critères validés</text>
+          <text x="807" y="260" text-anchor="middle" font-size="11" fill="#dcfce7">Prérequis à vérifier</text>
+
+          <!-- Arrows -->
+          <line x1="209" y1="150" x2="253" y2="150" stroke="#475569" stroke-width="2" marker-end="url(#arr)"/>
+          <path d="M 350 100 L 350 70 L 503 70" fill="none" stroke="#b45309" stroke-width="2.2" marker-end="url(#arr-a)"/>
+          <path d="M 445 165 L 475 165 L 475 213 L 503 213" fill="none" stroke="#13795b" stroke-width="2.2" marker-end="url(#arr-g)"/>
+          <line x1="690" y1="213" x2="718" y2="213" stroke="#13795b" stroke-width="2.2" marker-end="url(#arr-g)"/>
+        </svg>
+      </div>
+    </section>
+
+    <!-- 2. SCORING BREAKDOWN -->
+    <section id="scoring" class="card">
+      <p class="eyebrow">Transparence &amp; Fidélité aux données</p>
+      <h2>Comment le score / 100 et l'éligibilité sont calculés</h2>
+      <p class="intro">
+        La comparaison est <strong>100 % déterministe</strong> côté Backend (<code>app/agent/orientation.py</code>) :
+        le LLM ne choisit jamais les scores au hasard, il formule simplement la réponse à partir des critères vérifiés en base PostgreSQL.
+      </p>
+
+      <div class="two-col">
+        <div class="subcard">
+          <h3>Répartition des 100 points</h3>
+          <div class="bar-row">
+            <div class="bar-head"><span>Diplôme &amp; Voie d'admission acceptée</span><span>35 pts max</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:35%; background:#1d5bbf;"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-head"><span>Domaine &amp; Spécialités / Prérequis</span><span>25 pts max</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:25%; background:#13795b;"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-head"><span>Cohérence Niveau d'études ↔ Cycle</span><span>20 pts max</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:20%; background:#5b45d6;"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-head"><span>Alignement avec les objectifs professionnels</span><span>20 pts max</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:20%; background:#0ea5e9;"></div></div>
+          </div>
+          <p style="font-size:0.85rem; color:var(--muted); margin-top:0.8rem;">
+            Si une moyenne est fournie et qu'elle est inférieure à <code>min_average</code>, une pénalité de <strong>-20 pts</strong> est appliquée et le statut passe à <code>prerequis_non_remplis</code>.
+          </p>
+        </div>
+
+        <div class="subcard">
+          <h3>Les 3 statuts d'éligibilité renvoyés</h3>
+          <div class="callout green">
+            <strong>eligible</strong>
+            Le diplôme ou la voie d'admission correspond aux <code>AdmissionCondition</code> publiées (et la moyenne indiquée atteint le seuil minimal si précisé).
+          </div>
+          <div class="callout amber">
+            <strong>a_verifier</strong>
+            Le domaine/niveau correspond, mais les conditions d'admission détaillées ou la moyenne demandée restent à vérifier.
+          </div>
+          <div class="callout rose">
+            <strong>prerequis_non_remplis</strong>
+            La moyenne communiquée est inférieure au <code>min_average</code> publié pour cette formation.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. INTERACTIVE EXAMPLES -->
+    <section id="exemples" class="card">
+      <p class="eyebrow">Simulation concrète</p>
+      <h2>Ce que reçoit le candidat selon son profil</h2>
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" data-demo="d1" role="tab" aria-selected="true">Cas A · Profil incomplet</button>
+        <button class="tab-btn" data-demo="d2" role="tab" aria-selected="false">Cas B · Profil complet éligible</button>
+        <button class="tab-btn" data-demo="d3" role="tab" aria-selected="false">Cas C · Moyenne sous le seuil</button>
+      </div>
+
+      <div id="d1" class="demo-panel active">
+        <p><strong>Entrée :</strong> <code>niveau = "Terminale"</code> uniquement (manquent : <code>diplome</code>, <code>domaine</code>, <code>objectifs</code>).</p>
+        <div class="callout amber">
+          <strong>Réponse API (409) &amp; Question posée par l'agent :</strong>
+          « Pour vous recommander les formations les plus adaptées et vérifier votre éligibilité, pouvez-vous me préciser votre diplôme actuel ou en cours (ex. Baccalauréat, Prépa, Licence, Master), le domaine ou les matières qui vous intéressent (ex. informatique, IA, gestion, finance) et vos objectifs professionnels ou de poursuite d'études ? »
+        </div>
+      </div>
+
+      <div id="d2" class="demo-panel">
+        <p><strong>Entrée :</strong> Diplôme <code>Baccalauréat Sciences Informatiques</code>, Niveau <code>Terminale</code>, Domaine <code>informatique, IA</code>, Objectifs <code>Devenir ingénieur en IA</code>, Moyenne <code>14.5/20</code>.</p>
+        <div class="callout green">
+          <strong>Recommandation #1 — Cycle Ingénieur Informatique et IA (IIT) · Score 95/100 · Statut : eligible</strong>
+          • Diplôme compatible avec les qualifications acceptées.<br/>
+          • Moyenne (14.5/20) supérieure au seuil publié (12.50/20).<br/>
+          • Niveau Terminale cohérent avec le cycle ingénieur.<br/>
+          • Domaine et objectifs alignés sur la spécialité Intelligence Artificielle.<br/>
+          • À vérifier : Bases solides en mathématiques et algorithmique. · Tarif indicatif : 7200.00 TND (2026-2027).
+        </div>
+      </div>
+
+      <div id="d3" class="demo-panel">
+        <p><strong>Entrée :</strong> Même profil avec <code>Moyenne = 9.5/20</code> (inférieure au seuil publié <code>12.50/20</code>).</p>
+        <div class="callout rose">
+          <strong>Statut : prerequis_non_remplis</strong>
+          Le moteur signale explicitement : « Moyenne requise publiée : 12.50/20 (moyenne indiquée : 9.5/20) » et met en avant les alternatives accessibles correspondant au profil.
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. CONFIGURATION OUTILS & SOURCES -->
+    <section id="config" class="card">
+      <p class="eyebrow">Tâche 2 · Préparer la configuration des outils disponibles</p>
+      <h2>Comment les responsables contrôlent les sources et outils de l'agent</h2>
+      <p class="intro">
+        Une API dédiée et une section dans le <strong>Dashboard Responsable</strong> permettent de décider en temps réel
+        quelles sources de données et quels outils métier prédéfinis sont autorisés, tout en empêchant tout dépassement des limites de sécurité.
+      </p>
+
+      <div class="diagram-box" aria-label="Architecture de configuration des sources et outils">
+        <svg viewBox="0 0 920 270" width="920" height="270" role="img">
+          <title>Chaîne de configuration et d'application à l'exécution</title>
+          <defs>
+            <marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+            </marker>
+          </defs>
+          <rect x="0" y="0" width="920" height="270" fill="#f8fafd" rx="12"/>
+
+          <rect x="24" y="75" width="205" height="115" rx="12" fill="#eaf1fd" stroke="#1d5bbf" stroke-width="2"/>
+          <text x="126" y="106" text-anchor="middle" font-size="12.5" font-weight="800" fill="#1d5bbf">Dashboard Responsable</text>
+          <text x="126" y="128" text-anchor="middle" font-size="11" fill="#334155">Permission requise :</text>
+          <text x="126" y="146" text-anchor="middle" font-size="11" font-weight="700" fill="#14233c">administration / direction</text>
+          <text x="126" y="168" text-anchor="middle" font-size="10.5" fill="#52647e">(Lecture seule pour autres staff)</text>
+
+          <rect x="275" y="75" width="225" height="115" rx="12" fill="#ffffff" stroke="#13795b" stroke-width="2"/>
+          <text x="387" y="106" text-anchor="middle" font-size="12.5" font-weight="800" fill="#13795b">API &amp; PostgreSQL</text>
+          <text x="387" y="128" text-anchor="middle" font-size="11" fill="#334155">agent_source_config</text>
+          <text x="387" y="146" text-anchor="middle" font-size="11" fill="#334155">agent_tool_config</text>
+          <text x="387" y="168" text-anchor="middle" font-size="10.5" fill="#52647e">Validation stricte des bornes</text>
+
+          <rect x="550" y="25" width="345" height="98" rx="12" fill="#f1eefe" stroke="#5b45d6" stroke-width="2"/>
+          <text x="722" y="52" text-anchor="middle" font-size="12.5" font-weight="800" fill="#5b45d6">Filtre 1 · Garde d'exécution (Outils)</text>
+          <text x="722" y="74" text-anchor="middle" font-size="11" fill="#334155">Outil désactivé ou rôle retiré → bloqué (denied)</text>
+          <text x="722" y="94" text-anchor="middle" font-size="10.5" fill="#52647e">Impossible d'ouvrir un outil candidat à un visiteur</text>
+
+          <rect x="550" y="142" width="345" height="102" rx="12" fill="#e8f7f1" stroke="#13795b" stroke-width="2"/>
+          <text x="722" y="170" text-anchor="middle" font-size="12.5" font-weight="800" fill="#13795b">Filtre 2 · Sources autorisées (Données)</text>
+          <text x="722" y="192" text-anchor="middle" font-size="11" fill="#334155">Désactiver catalog_demo ou institution_isb</text>
+          <text x="722" y="212" text-anchor="middle" font-size="11" fill="#334155">exclut immédiatement ces lignes des outils &amp; recos</text>
+
+          <line x1="229" y1="132" x2="273" y2="132" stroke="#475569" stroke-width="2" marker-end="url(#arr2)"/>
+          <path d="M 500 112 L 525 112 L 525 74 L 548 74" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#arr2)"/>
+          <path d="M 500 152 L 525 152 L 525 193 L 548 193" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#arr2)"/>
+        </svg>
+      </div>
+
+      <div class="two-col">
+        <div class="subcard">
+          <h3>5 Sources prédéfinies</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Clé source</th><th>Ce qu'elle contrôle</th></tr></thead>
+              <tbody>
+                <tr><td><code>catalog_official</code></td><td>Formations, conditions et tarifs officiels (<code>is_demo=false</code>)</td></tr>
+                <tr><td><code>catalog_demo</code></td><td>Données de démonstration (<code>is_demo=true</code>)</td></tr>
+                <tr><td><code>institution_iit</code></td><td>Offre de formation et frais de l'IIT</td></tr>
+                <tr><td><code>institution_isb</code></td><td>Offre de formation et frais de l'ISB</td></tr>
+                <tr><td><code>published_documents</code></td><td>Documents officiels publiés pour le RAG</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="subcard">
+          <h3>Outils métier prédéfinis</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Outil</th><th>Rôles max autorisés</th></tr></thead>
+              <tbody>
+                <tr><td><code>list_institutions</code>, <code>search_formations</code>, <code>get_formation_details</code>, <code>get_formation_tuition_fees</code>, <code>get_formation_admission_conditions</code>, <code>list_programs</code></td><td>visitor, candidat, responsable</td></tr>
+                <tr><td><code>recommend_formations</code></td><td>visitor, candidat, responsable</td></tr>
+                <tr><td><code>get_my_candidate_profile</code>, <code>update_candidate_profile</code> (HITL), <code>create_preregistration_draft</code> (HITL)</td><td>candidat uniquement</td></tr>
+                <tr><td><code>list_candidates_overview</code></td><td>responsable uniquement</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. API & ECRANS -->
+    <section id="api" class="card">
+      <p class="eyebrow">Référence rapide</p>
+      <h2>Endpoints API &amp; Écrans livrés</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Endpoint / Page</th><th>Accès</th><th>Rôle dans les 2 tâches</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>GET /api/v1/candidates/me/recommendations</code></td><td>Candidat</td><td>Vérifie les 4 critères, retourne <code>409</code> + question si incomplet, ou <code>200</code> + recommandations scorées et expliquées.</td></tr>
+            <tr><td><code>POST /api/v1/agent/chat</code> (outil <code>recommend_formations</code>)</td><td>Visiteur, Candidat, Responsable</td><td>Permet le parcours d'orientation conversationnel avec question de relance automatique si profil incomplet.</td></tr>
+            <tr><td><code>GET /api/v1/responsible/agent-config</code></td><td>Responsable (avec permission)</td><td>Consulte les sources et outils prédéfinis avec leur statut actuel.</td></tr>
+            <tr><td><code>PUT /api/v1/responsible/agent-config/sources/{source_key}</code></td><td>Administration / Direction</td><td>Active ou désactive une source de données prédéfinie.</td></tr>
+            <tr><td><code>PUT /api/v1/responsible/agent-config/tools/{tool_name}</code></td><td>Administration / Direction</td><td>Active/désactive un outil et restreint les rôles autorisés (sans jamais dépasser les bornes de sécurité).</td></tr>
+            <tr><td><code>/candidate</code> &amp; <code>/responsible</code></td><td>Frontend Next.js</td><td>Formulaire d'orientation + recommandations côté candidat ; panneau interrupteurs Sources &amp; Outils côté responsable.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <footer>
+    SmartCampus AI — Documentation visuelle des tâches « Parcours d'orientation personnalisée » &amp; « Configuration des outils disponibles »
+  </footer>
+
+  <script>
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.demo;
+        document.querySelectorAll(".tab-btn").forEach((b) => {
+          b.classList.toggle("active", b === btn);
+          b.setAttribute("aria-selected", b === btn ? "true" : "false");
+        });
+        document.querySelectorAll(".demo-panel").forEach((p) => {
+          p.classList.toggle("active", p.id === target);
+        });
+      });
+    });
+  </script>
+</body>
+</html>

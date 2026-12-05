@@ -4,15 +4,23 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
+from app.agent.orientation import (
+    OrientationArgs,
+    recommend_formations,
+    resolve_orientation_profile,
+)
+from app.agent.registry import AgentActorContext
 from app.auth.dependencies import CandidateUser, require_staff_permission
 from app.auth.roles import CANDIDATE_ROLE_CODES
 from app.db import get_db
 from app.models.applications import CandidateProfile, Conversation
+from app.models.catalog import Qualification
 from app.models.identity import AppUser, Role
+from app.schemas.agent import FormationRecommendationOut, RecommendationsResponse
 from app.schemas.conversations import (
     CandidateProfileOut,
     CandidateProfileUpdate,
@@ -63,11 +71,59 @@ def update_my_profile(
     db: Annotated[Session, Depends(get_db)],
 ) -> CandidateProfileOut:
     profile = ensure_candidate_profile(db, user.id)
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    updates = payload.model_dump(exclude_unset=True)
+    if updates.get("qualification_id") is not None:
+        if db.get(Qualification, updates["qualification_id"]) is None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Diplôme de référence introuvable.",
+            )
+    for field, value in updates.items():
         setattr(profile, field, value)
     db.commit()
     db.refresh(profile)
     return _profile_out(user, profile)
+
+
+@router.get("/me/recommendations", response_model=RecommendationsResponse)
+def get_my_recommendations(
+    user: CandidateUser,
+    db: Annotated[Session, Depends(get_db)],
+    diplome: Annotated[str | None, Query(max_length=255)] = None,
+    niveau: Annotated[str | None, Query(max_length=255)] = None,
+    domaine: Annotated[str | None, Query(max_length=255)] = None,
+    objectifs: Annotated[str | None, Query(max_length=1000)] = None,
+    moyenne: Annotated[float | None, Query(ge=0.0, le=20.0)] = None,
+    institution: Annotated[str | None, Query(max_length=20)] = None,
+) -> RecommendationsResponse:
+    """Compare candidate profile with formation prerequisites and return explained recommendations."""
+    actor = AgentActorContext.from_user(db, user, actor_key=f"user:{user.id}")
+    args = OrientationArgs(
+        diplome=diplome,
+        niveau=niveau,
+        domaine=domaine,
+        objectifs=objectifs,
+        moyenne=moyenne,
+        institution=institution,
+    )
+    resolved = resolve_orientation_profile(db, actor=actor, args=args)
+    result = recommend_formations(db, resolved)
+    if not result["profile_complete"]:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "message": "Profil incomplet pour calculer des recommandations.",
+                "missing_fields": result["missing_fields"],
+                "follow_up_question": result["follow_up_question"],
+            },
+        )
+    return RecommendationsResponse(
+        profile_complete=True,
+        profile_used=result["profile_used"],
+        recommendations=[
+            FormationRecommendationOut(**item) for item in result["recommendations"]
+        ],
+    )
 
 
 @router.get("", response_model=list[CandidateSummaryForStaff])

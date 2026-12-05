@@ -96,6 +96,7 @@ export class AuthApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    readonly detail?: unknown,
   ) {
     super(message);
     this.name = "AuthApiError";
@@ -117,12 +118,18 @@ async function apiRequest<T>(
   const res = await fetch(`${apiBaseUrl}${path}`, { ...init, headers });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as
-      | { detail?: string }
+      | { detail?: unknown }
       | null;
-    throw new AuthApiError(
-      body?.detail ?? `Erreur API (${res.status}).`,
-      res.status,
-    );
+    const message =
+      typeof body?.detail === "string"
+        ? body.detail
+        : typeof body?.detail === "object" &&
+            body.detail !== null &&
+            "message" in body.detail &&
+            typeof (body.detail as { message?: unknown }).message === "string"
+          ? (body.detail as { message: string }).message
+          : `Erreur API (${res.status}).`;
+    throw new AuthApiError(message, res.status, body?.detail);
   }
   if (res.status === 204) {
     return undefined as T;
@@ -260,11 +267,116 @@ export function apiGetMyProfile(
   );
 }
 
+export interface AgentSourceConfigOut {
+  source_key: string;
+  label: string;
+  description: string;
+  is_enabled: boolean;
+  updated_by_id: number | null;
+}
+
+export interface AgentToolConfigOut {
+  tool_name: string;
+  description: string;
+  mutating: boolean;
+  is_enabled: boolean;
+  allowed_actors: Array<"visitor" | "candidat" | "responsable">;
+  max_allowed_actors: Array<"visitor" | "candidat" | "responsable">;
+  updated_by_id: number | null;
+}
+
+export interface AgentConfigResponse {
+  sources: AgentSourceConfigOut[];
+  tools: AgentToolConfigOut[];
+}
+
+export interface FormationRecommendationOut {
+  formation_id: number;
+  code: string;
+  name: string;
+  kind: string;
+  institution: string;
+  score: number;
+  eligibility_status: "eligible" | "a_verifier" | "prerequis_non_remplis";
+  matched_criteria: string[];
+  prerequisites_to_check: string[];
+  specialties: string[];
+  tuition_preview: string | null;
+  justification: string;
+  is_demo: boolean;
+}
+
+export interface RecommendationsResponse {
+  profile_complete: boolean;
+  profile_used: Record<string, unknown>;
+  recommendations: FormationRecommendationOut[];
+}
+
+export function apiGetMyRecommendations(
+  accessToken: string,
+  params?: {
+    diplome?: string;
+    niveau?: string;
+    domaine?: string;
+    objectifs?: string;
+    moyenne?: number;
+  },
+): Promise<RecommendationsResponse> {
+  const qs = new URLSearchParams();
+  if (params?.diplome) qs.set("diplome", params.diplome);
+  if (params?.niveau) qs.set("niveau", params.niveau);
+  if (params?.domaine) qs.set("domaine", params.domaine);
+  if (params?.objectifs) qs.set("objectifs", params.objectifs);
+  if (params?.moyenne !== undefined) qs.set("moyenne", String(params.moyenne));
+  const query = qs.toString();
+  return apiRequest<RecommendationsResponse>(
+    `/api/v1/candidates/me/recommendations${query ? `?${query}` : ""}`,
+    { method: "GET" },
+    accessToken,
+  );
+}
+
+export function apiGetAgentConfig(
+  accessToken: string,
+): Promise<AgentConfigResponse> {
+  return apiRequest<AgentConfigResponse>(
+    "/api/v1/responsible/agent-config",
+    { method: "GET" },
+    accessToken,
+  );
+}
+
+export function apiUpdateAgentSourceConfig(
+  accessToken: string,
+  sourceKey: string,
+  is_enabled: boolean,
+): Promise<AgentSourceConfigOut> {
+  return apiRequest<AgentSourceConfigOut>(
+    `/api/v1/responsible/agent-config/sources/${encodeURIComponent(sourceKey)}`,
+    { method: "PUT", body: JSON.stringify({ is_enabled }) },
+    accessToken,
+  );
+}
+
+export function apiUpdateAgentToolConfig(
+  accessToken: string,
+  toolName: string,
+  is_enabled: boolean,
+  allowed_actors?: Array<"visitor" | "candidat" | "responsable">,
+): Promise<AgentToolConfigOut> {
+  return apiRequest<AgentToolConfigOut>(
+    `/api/v1/responsible/agent-config/tools/${encodeURIComponent(toolName)}`,
+    { method: "PUT", body: JSON.stringify({ is_enabled, allowed_actors }) },
+    accessToken,
+  );
+}
+
 export function apiUpdateMyProfile(
   accessToken: string,
   payload: {
     academic_level?: string | null;
     career_goal?: string | null;
+    interests?: string[] | null;
     preferred_language?: string | null;
   },
 ): Promise<CandidateProfileOut> {
@@ -300,6 +412,79 @@ export function apiGetCandidateForStaff(
   return apiRequest<CandidateProfileOut>(
     `/api/v1/candidates/${candidateId}`,
     { method: "GET" },
+    accessToken,
+  );
+}
+
+export interface PendingConfirmationOut {
+  action_id: string;
+  tool_name: string;
+  summary: string;
+  status: string;
+  expires_at: string;
+}
+
+export interface AgentChatResponse {
+  reply: string;
+  intent: string;
+  detected_language: string;
+  grounded: boolean;
+  sources: Array<{
+    type?: string;
+    id?: number;
+    name?: string;
+    institution?: string;
+    is_demo?: boolean;
+  }>;
+  tool_calls: Array<{
+    tool_name: string;
+    status: string;
+    reason?: string | null;
+  }>;
+  pending_confirmations: PendingConfirmationOut[];
+  model: string;
+  request_id: string;
+}
+
+export interface ConfirmActionResponse {
+  action_id: string;
+  tool_name: string;
+  status: "pending" | "confirmed" | "cancelled" | "expired";
+  summary: string;
+  result: Record<string, unknown> | null;
+  decided_at: string | null;
+}
+
+export function apiCandidateAgentChat(
+  accessToken: string,
+  conversationId: number,
+  message: string,
+): Promise<AgentChatResponse> {
+  return apiRequest<AgentChatResponse>(
+    `/api/v1/conversations/${conversationId}/agent-chat`,
+    { method: "POST", body: JSON.stringify({ message }) },
+    accessToken,
+  );
+}
+
+export function apiListPendingConfirmations(
+  accessToken: string,
+): Promise<PendingConfirmationOut[]> {
+  return apiRequest<PendingConfirmationOut[]>(
+    "/api/v1/agent/confirmations",
+    { method: "GET" },
+    accessToken,
+  );
+}
+
+export function apiResolvePendingConfirmation(
+  accessToken: string,
+  actionId: string,
+  approved: boolean,
+): Promise<ConfirmActionResponse> {
+  return apiRequest<ConfirmActionResponse>(
+    `/api/v1/agent/confirmations/${encodeURIComponent(actionId)}`,
+    { method: "POST", body: JSON.stringify({ approved }) },
     accessToken,
   );
 }
