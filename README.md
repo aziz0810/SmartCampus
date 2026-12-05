@@ -179,6 +179,23 @@ du visiteur, envoie au LLM les derniers messages de la mémoire temporaire comme
 historique, puis enregistre la réponse. Si le modèle est indisponible, le
 message du visiteur reste enregistré (503) et peut être renvoyé.
 
+## Documents officiels (SA-41)
+
+API des responsables sous `/api/v1/admin/documents` (les fichiers sont stockés dans SeaweedFS, voir SA-42) :
+
+| Route | Rôle |
+| --- | --- |
+| `POST /api/v1/admin/documents` | Ajouter un document (brouillon) : fichier PDF/DOCX + `title`, `category`, `institution_id`, `formation_id` (optionnel), `language` |
+| `GET /api/v1/admin/documents` | Lister (filtres `institution_id`, `formation_id`, `category`, `status`, pagination) |
+| `GET /api/v1/admin/documents/{id}` | Consulter : informations, versions, historique |
+| `PATCH /api/v1/admin/documents/{id}` | Modifier titre, catégorie, formation ou langue |
+| `POST /api/v1/admin/documents/{id}/versions` | Nouvelle version (201) ; fichier identique à la version courante : 200 `unchanged: true` |
+| `POST /api/v1/admin/documents/{id}/publish` | Publier un brouillon |
+| `POST /api/v1/admin/documents/{id}/withdraw` | Retirer (définitif, rien n'est effacé) |
+| `GET /api/v1/admin/documents/{id}/versions/{version_id}/download` | Lien de téléchargement temporaire (5 min) |
+
+Écriture : permission `administration` ou `direction` sur l'établissement du document (403 sinon). Lecture : toute permission responsable sur cet établissement ; un document d'un autre établissement répond 404. Chaque action est enregistrée dans `document_event` (`created`, `updated`, `version_added`, `published`, `withdrawn`). Erreurs : 409 (changement d'état impossible), 413/415 (fichier trop grand / format refusé), 422, 503 (stockage indisponible).
+
 ## Préinscriptions, équivalences et rendez-vous (SA-70/71/72/74/75)
 
 Toutes les routes sont sous `/api/v1`. Un candidat ne voit que ses propres
