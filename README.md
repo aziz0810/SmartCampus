@@ -196,6 +196,30 @@ API des responsables sous `/api/v1/admin/documents` (les fichiers sont stockés 
 
 Écriture : permission `administration` ou `direction` sur l'établissement du document (403 sinon). Lecture : toute permission responsable sur cet établissement ; un document d'un autre établissement répond 404. Chaque action est enregistrée dans `document_event` (`created`, `updated`, `version_added`, `published`, `withdrawn`). Erreurs : 409 (changement d'état impossible), 413/415 (fichier trop grand / format refusé), 422, 503 (stockage indisponible).
 
+### Extraction du texte (SA-44)
+
+Le service `app/services/text_extraction.py` lit le fichier d'une version dans SeaweedFS et enregistre son texte, dans l'ordre de lecture, dans la table `document_section` :
+
+| Colonne | Contenu |
+| --- | --- |
+| `version_id`, `position` | Version du document et ordre de la section (1, 2, 3...) |
+| `page_number` | PDF : page de la section (pour citer la source) ; DOCX : vide (pas de pages fixes) |
+| `heading`, `heading_level` | Titre et niveau (1-9) : signet du PDF qui commence sur la page, ou style Word « Titre N » / « Heading N » ; vide sinon |
+| `text` | Texte nettoyé (espaces normalisés, mots coupés en fin de ligne recollés) ; tableaux Word ligne par ligne, cellules séparées par ` \| ` |
+
+PDF : une section par page avec du texte. DOCX : une nouvelle section à chaque titre Word. Le résultat est noté sur la version (`extraction_status`, `extraction_note`, `extracted_at`) :
+
+- `ok` : texte trouvé partout ;
+- `partial` : certaines pages sans texte, probablement scannées (pas d'OCR) : la note donne les numéros de page ;
+- `failed` : fichier corrompu, PDF protégé par mot de passe, aucun texte, ou fichier absent du stockage.
+
+Relancer l'extraction remplace les sections de la version (pas de doublons). Si SeaweedFS est indisponible, rien n'est modifié. Pour l'instant l'extraction se lance à la main (elle sera automatique avec SA-49) :
+
+```bash
+cd backend
+python -m app.services.text_extraction <version_id> [<version_id> ...]
+```
+
 ## Préinscriptions, équivalences et rendez-vous (SA-70/71/72/74/75)
 
 Toutes les routes sont sous `/api/v1`. Un candidat ne voit que ses propres

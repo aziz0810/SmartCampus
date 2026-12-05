@@ -31,6 +31,7 @@ from app.models.catalog import (
 from app.models.documents import (
     Document,
     DocumentEvent,
+    DocumentSection,
     DocumentSyncJob,
     DocumentVersion,
 )
@@ -54,6 +55,7 @@ __all__ = [
     "ConversationMessage",
     "Document",
     "DocumentEvent",
+    "DocumentSection",
     "DocumentSyncJob",
     "DocumentVersion",
     "EquivalenceAnalysis",
