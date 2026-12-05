@@ -4,7 +4,7 @@ import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 
 import {
-  addVisitorMessage,
+  chatInVisitorSession,
   createVisitorSession,
   deleteVisitorSession,
   getVisitorMessages,
@@ -106,19 +106,27 @@ function VisitorChatPanel({
     setBusy(true);
     setError("");
     try {
-      const added = await addVisitorMessage(
+      const reply = await chatInVisitorSession(
         session.session_id,
         session.access_token,
         content.trim(),
       );
-      setMessages((cur) => [...cur, added.message].slice(-session.memory_limit));
-      setRemaining(added.messages_remaining);
-      const updated = { ...session, messages_remaining: added.messages_remaining };
+      setMessages((cur) =>
+        [...cur, reply.user_message, reply.assistant_message].slice(-session.memory_limit),
+      );
+      setRemaining(reply.messages_remaining);
+      const updated = { ...session, messages_remaining: reply.messages_remaining };
       sessionStorage.setItem(VISITOR_STORAGE_KEY, JSON.stringify(updated));
       setSession(updated);
       setContent("");
     } catch (cause) {
       handleError(cause, "Échec d’envoi.");
+      // The visitor's message is stored even if the assistant failed: show it.
+      if (!isSessionGone(cause)) {
+        getVisitorMessages(session.session_id, session.access_token)
+          .then(setMessages)
+          .catch(() => undefined);
+      }
     } finally {
       setBusy(false);
     }
@@ -222,7 +230,7 @@ function VisitorChatPanel({
             <label htmlFor="visitor-message">Votre message</label>
             <textarea
               id="visitor-message"
-              maxLength={4000}
+              maxLength={2000}
               value={content}
               onChange={(event) => setContent(event.target.value)}
               required

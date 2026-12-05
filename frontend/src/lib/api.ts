@@ -58,10 +58,14 @@ async function request(
   });
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as
-      | { detail?: string }
+      | { detail?: unknown; error?: { message?: string } }
       | null;
+    // Session routes answer {detail}; chat/LLM routes answer {error: {message}}.
+    const message =
+      (typeof body?.detail === "string" ? body.detail : undefined) ??
+      body?.error?.message;
     throw new ApiError(
-      body?.detail ?? `API request failed (${response.status}).`,
+      message ?? `API request failed (${response.status}).`,
       response.status,
     );
   }
@@ -96,6 +100,29 @@ export async function addVisitorMessage(
     accessToken,
   );
   return (await response.json()) as AddedMessage;
+}
+
+export interface VisitorChatReply {
+  user_message: VisitorMessage;
+  assistant_message: VisitorMessage;
+  messages_remaining: number;
+  model: string;
+  request_id: string;
+  grounded: false;
+}
+
+/** Send a message and get the assistant reply, using the session memory (SA-37). */
+export async function chatInVisitorSession(
+  sessionId: string,
+  accessToken: string,
+  message: string,
+): Promise<VisitorChatReply> {
+  const response = await request(
+    `/api/visitor-sessions/${encodeURIComponent(sessionId)}/chat`,
+    { method: "POST", body: JSON.stringify({ message }) },
+    accessToken,
+  );
+  return (await response.json()) as VisitorChatReply;
 }
 
 export async function deleteVisitorSession(
