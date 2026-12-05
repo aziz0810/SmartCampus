@@ -30,8 +30,7 @@ it; Ollama must be reachable at `OLLAMA_BASE_URL` (default
 From the repository root:
 
 ```powershell
-python -m eval.llm_comparison.run --limit-prompts 3 --model gemma2-2b --repeats 1
-```
+python -m eval.llm_comparison.run --models models_sa34.yaml --dataset dataset/s
 
 The path resolver accepts paths relative to the repository root or this
 directory. Remove `--limit-prompts 3 --model phi3` to run the selected dataset
