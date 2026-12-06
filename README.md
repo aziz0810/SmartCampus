@@ -220,6 +220,30 @@ cd backend
 python -m app.services.text_extraction <version_id> [<version_id> ...]
 ```
 
+### Découpage et embeddings (SA-45/46)
+
+Les passages de recherche sont découpés depuis les sections SA-44 et leurs vecteurs sont enregistrés dans `document_passage` (1024 dimensions avec `bge-m3`). La table garde le numéro de page et le titre de section pour citer la source. Seule la version courante d'un document publié et extraite (`ok` ou `partial`) peut être indexée.
+
+Installer le modèle d'embedding dans Ollama :
+
+```powershell
+ollama pull bge-m3
+```
+
+Depuis la racine du dépôt, l'extraction puis l'indexation manuelle se lancent ainsi :
+
+```powershell
+$env:PYTHONPATH = "$PWD\backend"
+python -m app.services.text_extraction <version_id>
+python -m app.rag.index_cli <version_id>
+```
+
+Dans Docker Compose, `OLLAMA_CONTAINER_BASE_URL` configure l'adresse d'Ollama vue depuis le conteneur backend (par défaut `http://host.docker.internal:11434`). Cette adresse fonctionne aussi sur Linux grâce à `host.docker.internal:host-gateway` dans Compose. Garder `LLM_BASE_URL=http://localhost:11434` pour les commandes natives lancées sur l'hôte.
+
+L'image pgvector demande un superutilisateur PostgreSQL pour installer l'extension `vector`. Le script `db/init/01-init.sh` l'installe pendant l'initialisation du volume; la migration répète ensuite `CREATE EXTENSION IF NOT EXISTS vector`. Pour une base existante créée sans ce script, un administrateur doit installer l'extension avant d'exécuter les migrations avec le compte applicatif non-superutilisateur.
+
+L'indexeur imprime le nombre de passages créés. Chaque appel `index_version` doit être validé par un commit dans la transaction appelante; `remove_document` supprime les passages de toutes les versions.
+
 ### Détection des changements (SA-48)
 
 Chaque action sur un document passe par `app/services/document_changes.py`. Dans la même transaction que l'action, elle enregistre l'événement dans `document_event` (historique : qui, quoi, quand) et, si la recherche est concernée, une tâche `pending` dans `document_sync_job`, que le traitement en arrière-plan (SA-49) exécutera. L'action, l'événement et la tâche sont enregistrés ensemble ou pas du tout.

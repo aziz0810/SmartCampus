@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import func, select
+from sqlalchemy.exc import StatementError
 
 from app.models.catalog import Institution
 from app.models.documents import (
@@ -222,3 +223,40 @@ def test_index_requires_published_current_version_with_extracted_text(session):
         asyncio.run(index_version(session, version.id, provider))
 
     assert provider.calls == []
+
+
+def test_embedding_dimension_is_1024_and_rejects_wrong_size(session):
+    _, version = _published_version(session, label="vector-dimension")
+    stored = DocumentPassage(
+        version_id=version.id,
+        chunk_index=0,
+        text="A valid 1024-dimensional vector.",
+        content_sha256=hashlib.sha256(b"valid vector").hexdigest(),
+        embedding=[0.25] * 1024,
+        embedding_model="bge-m3",
+    )
+    session.add(stored)
+    session.flush()
+
+    vector = session.scalar(
+        select(DocumentPassage.embedding).where(DocumentPassage.id == stored.id)
+    )
+    assert vector is not None
+    assert len(vector) == 1024
+    assert session.scalar(
+        select(func.vector_dims(DocumentPassage.embedding)).where(
+            DocumentPassage.id == stored.id
+        )
+    ) == 1024
+
+    wrong_size = DocumentPassage(
+        version_id=version.id,
+        chunk_index=1,
+        text="Wrong-sized vector.",
+        content_sha256=hashlib.sha256(b"wrong vector").hexdigest(),
+        embedding=[0.5] * 1023,
+        embedding_model="bge-m3",
+    )
+    session.add(wrong_size)
+    with pytest.raises((StatementError, ValueError)):
+        session.flush()

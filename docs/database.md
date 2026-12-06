@@ -190,7 +190,7 @@ Purpose: staff accounts. An optional institution FK supports later institution-s
 |---|---|---|
 | PK `id`; unique `email`; required FK `role_id`; optional FK `institution_id` | Unique index on `email`; `ix_app_user_role_id`; `ix_app_user_institution_id` | Role and institution deletion are RESTRICTed |
 
-## Additional models from SA-12, SA-13, and SA-14
+## Additional models from SA-12, SA-13, SA-14, and SA-46
 
 These tables are part of the current SQLAlchemy metadata and migration chain,
 but are intentionally outside the nine-table SA-17 diagram above.
@@ -200,12 +200,30 @@ but are intentionally outside the nine-table SA-17 diagram above.
 | SA-12 | `qualification`, `admission_condition`, `admission_condition_qualification`, `formation_prerequisite`, `subject_prerequisite` | Admission routes, accepted diplomas, and formation/subject prerequisites. |
 | SA-13 | `candidate_profile`, `staff_permission`, `conversation`, `conversation_message`, `preregistration`, `equivalence_request`, `appointment_slot`, `appointment`, `interview`, `request_status_history` | Candidate profiles, responsible permissions, conversations, applications, appointments, interviews, and status history. |
 | SA-14 | `document`, `document_version`, `document_event`, `document_sync_job` | Imported documents, immutable versions, change history, and synchronization jobs. |
+| SA-44/45/46 | `document_section`, `document_passage` | Extracted text sections and their citation-ready chunks with 1024-dimensional pgvector embeddings. |
 
 The exact columns, constraints, and relationships for these domains are in
 [`catalog.py`](../backend/app/models/catalog.py),
 [`applications.py`](../backend/app/models/applications.py),
 [`documents.py`](../backend/app/models/documents.py), and their corresponding
 files under `backend/migrations/versions/`.
+
+### `document_passage` (SA-46)
+
+Each row stores one chunk from a `document_version`. `version_id` references
+`document_version.id` with `ON DELETE CASCADE`; `(version_id, chunk_index)` is
+unique. `chunk_index` is non-negative, the text is non-empty, and
+`content_sha256` contains 64 characters. `embedding` is PostgreSQL
+`vector(1024)` and `embedding_model` records the model used. `page_number` and
+`section` preserve citation metadata; page numbers may be NULL for DOCX files.
+The schema intentionally has no vector index yet; SA-53 can measure search
+needs before one is added.
+
+The pgvector image requires a PostgreSQL superuser to install the `vector`
+extension. `db/init/01-init.sh` creates it during first-volume initialization;
+the SA-46 migration also issues `CREATE EXTENSION IF NOT EXISTS vector`. For a
+database created without the bootstrap script, a database administrator must
+install the extension before running migrations as the non-superuser app role.
 
 ## Design notes
 

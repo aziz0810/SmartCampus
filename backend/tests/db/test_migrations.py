@@ -19,6 +19,18 @@ def test_upgrade_downgrade_base_upgrade_cycle(migrated_schema):
     assert expected_tables.issubset(set(inspect(connection).get_table_names()))
 
 
+def test_document_passage_migration_can_be_downgraded_and_upgraded(migrated_schema):
+    connection, config = migrated_schema
+
+    assert "document_passage" in inspect(connection).get_table_names()
+    command.downgrade(config, "c9e1a3b5d7f2")
+    assert "document_passage" not in inspect(connection).get_table_names()
+    assert "document_section" in inspect(connection).get_table_names()
+
+    command.upgrade(config, "head")
+    assert "document_passage" in inspect(connection).get_table_names()
+
+
 def test_alembic_metadata_drift_is_empty(migrated_schema):
     connection, _ = migrated_schema
     context = MigrationContext.configure(connection, opts={"compare_type": True})
