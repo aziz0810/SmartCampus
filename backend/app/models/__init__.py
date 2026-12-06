@@ -37,6 +37,12 @@ from app.models.documents import (
     DocumentVersion,
 )
 from app.models.equivalence import EquivalenceAnalysis, EquivalenceCourse
+from app.models.interview import (
+    InterviewAnswer,
+    InterviewCriterion,
+    InterviewQuestion,
+    InterviewSession,
+)
 from app.models.identity import AppUser, AuthRefreshToken, Role
 from app.models.visitor import VisitorMessage, VisitorSession
 
@@ -67,6 +73,10 @@ __all__ = [
     "FormationPrerequisite",
     "Institution",
     "Interview",
+    "InterviewAnswer",
+    "InterviewCriterion",
+    "InterviewQuestion",
+    "InterviewSession",
     "Preregistration",
     "Program",
     "ProgramSubject",

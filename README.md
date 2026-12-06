@@ -266,6 +266,31 @@ crédits donne une **proposition** (≥ 85 % : ACCEPTEE, ≥ 40 % : PARTIELLE,
 sinon REFUSEE). La décision reste humaine : elle exige une analyse existante
 et un motif, et le responsable peut s’écarter de la proposition.
 
+## Entretien intelligent (SA-78/SA-79) et accompagnement par l’agent (SA-76)
+
+**Banque de questions (SA-78).** Les responsables (`entretien`, `academique`
+ou `administration` sur leur établissement) gèrent les questions via
+`GET/POST /api/v1/interview-questions` et `PATCH /api/v1/interview-questions/{id}` :
+catégorie (motivation, projet, connaissances, raisonnement, communication),
+type de formation, difficulté, mots-clés, question de relance et critères
+d’évaluation pondérés avec leurs indicateurs attendus (utilisés par SA-80).
+Une question sans établissement est partagée et réservée à `administration`.
+Banque de démonstration fictive : `python -m seed.load_interview_bank`.
+
+**Entretien interactif (SA-79).** Après soumission de sa préinscription, le
+candidat lance `POST /api/v1/preregistrations/{id}/interview-sessions`, répond
+via `POST /api/v1/interview-sessions/{id}/answers` (ou abandonne via `/abandon`).
+Une question par catégorie est choisie selon son profil (mots-clés en commun,
+tracés dans `plan`) ; une réponse de moins de 15 mots déclenche une fois la
+question de relance. Le responsable de l’établissement lit les entretiens via
+`GET /api/v1/preregistrations/{id}/interview-sessions`. La notation et le
+rapport relèvent de SA-80.
+
+**Agent (SA-76).** L’agent dispose d’outils candidats : voir ses dossiers,
+lister les créneaux, lancer une pré-analyse d’équivalence, et — après
+confirmation explicite — réserver, confirmer ou annuler un rendez-vous,
+soumettre ou abandonner une préinscription, soumettre une équivalence.
+
 ## Intégration continue (GitHub Actions)
 
 Le workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) s’exécute à

@@ -15,6 +15,7 @@ from app.api.candidates import router as candidates_router
 from app.api.catalog import router as catalog_router
 from app.api.conversations import router as conversations_router
 from app.api.documents import router as documents_router
+from app.api.interviews import router as interviews_router
 from app.api.requests import router as requests_router
 from app.api.responsible import admin_router, responsible_router
 from app.api.visitor_sessions import router as visitor_sessions_router
@@ -45,6 +46,7 @@ app.include_router(agent_router)
 app.include_router(candidates_router)
 app.include_router(catalog_router)
 app.include_router(requests_router)
+app.include_router(interviews_router)
 app.include_router(responsible_router)
 app.include_router(admin_router)
 app.include_router(documents_router)

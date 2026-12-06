@@ -1,0 +1,59 @@
+{
+  "note": "Banque de questions d'entretien FICTIVE pour la démonstration (SA-78). À relire et compléter par les responsables avant tout usage réel.",
+  "questions": [
+    {"category": "motivation", "formation_kind": null, "difficulty": 1, "tags": [],
+     "prompt": "Pourquoi souhaitez-vous rejoindre cette formation, et qu'attendez-vous de ces années d'études ?",
+     "follow_up": "Pouvez-vous donner un exemple concret (expérience, projet, rencontre) qui a renforcé ce choix ?",
+     "criteria": [
+       {"label": "Motivation argumentée", "weight": "2.0", "indicators": ["raison personnelle", "lien avec la formation", "exemple concret"]},
+       {"label": "Connaissance de la formation", "weight": "1.0", "indicators": ["contenu", "debouches", "rythme"]}]},
+    {"category": "motivation", "formation_kind": "prepa", "difficulty": 2, "tags": ["mathematiques", "maths", "physique"],
+     "prompt": "Le cycle préparatoire demande un rythme de travail soutenu. Comment vous y préparez-vous ?",
+     "follow_up": "Comment organisez-vous concrètement une semaine de travail chargée ?",
+     "criteria": [
+       {"label": "Lucidité sur l'exigence", "weight": "1.5", "indicators": ["charge de travail", "concours", "regularite"]},
+       {"label": "Méthode de travail", "weight": "1.5", "indicators": ["planning", "revisions", "entraide"]}]},
+    {"category": "projet", "formation_kind": null, "difficulty": 1, "tags": [],
+     "prompt": "Où vous voyez-vous professionnellement dans cinq ans ?",
+     "follow_up": "Quelles étapes concrètes envisagez-vous pour y arriver (stages, spécialisation, poursuite d'études) ?",
+     "criteria": [
+       {"label": "Projet clair", "weight": "2.0", "indicators": ["metier vise", "secteur", "etapes"]},
+       {"label": "Cohérence avec la formation", "weight": "1.0", "indicators": ["specialite", "competences"]}]},
+    {"category": "projet", "formation_kind": "ingenieur", "difficulty": 2, "tags": ["informatique", "logiciel", "intelligence", "artificielle", "donnees"],
+     "prompt": "Quel type de problème aimeriez-vous résoudre en tant qu'ingénieur, et pourquoi ?",
+     "follow_up": "Quelles compétences pensez-vous devoir acquérir pour y parvenir ?",
+     "criteria": [
+       {"label": "Problème identifié", "weight": "1.5", "indicators": ["probleme concret", "utilisateurs", "impact"]},
+       {"label": "Compétences visées", "weight": "1.5", "indicators": ["technique", "methode", "travail en equipe"]}]},
+    {"category": "connaissances", "formation_kind": null, "difficulty": 1, "tags": ["informatique", "programmation", "logiciel"],
+     "prompt": "Expliquez avec vos mots ce qu'est un algorithme et donnez un exemple de la vie courante.",
+     "follow_up": "Comment vérifieriez-vous que votre algorithme donne toujours le bon résultat ?",
+     "criteria": [
+       {"label": "Définition correcte", "weight": "2.0", "indicators": ["suite d'etapes", "entree", "sortie"]},
+       {"label": "Exemple pertinent", "weight": "1.0", "indicators": ["exemple concret", "etapes ordonnees"]}]},
+    {"category": "connaissances", "formation_kind": null, "difficulty": 1, "tags": ["mathematiques", "maths", "physique"],
+     "prompt": "Quelle notion de mathématiques ou de physique avez-vous trouvée la plus intéressante cette année, et pourquoi ?",
+     "follow_up": "Pouvez-vous expliquer cette notion comme à un camarade qui ne la connaît pas ?",
+     "criteria": [
+       {"label": "Maîtrise de la notion", "weight": "2.0", "indicators": ["definition", "exemple", "application"]},
+       {"label": "Curiosité", "weight": "1.0", "indicators": ["interet personnel", "lien avec le reel"]}]},
+    {"category": "connaissances", "formation_kind": null, "difficulty": 1, "tags": ["gestion", "economie", "management", "commerce"],
+     "prompt": "Selon vous, qu'est-ce qui fait qu'une entreprise réussit sur son marché ?",
+     "follow_up": "Pouvez-vous citer une entreprise que vous connaissez et expliquer sa réussite ?",
+     "criteria": [
+       {"label": "Facteurs identifiés", "weight": "2.0", "indicators": ["clients", "offre", "concurrence", "organisation"]},
+       {"label": "Exemple analysé", "weight": "1.0", "indicators": ["exemple concret", "argument"]}]},
+    {"category": "raisonnement", "formation_kind": null, "difficulty": 2, "tags": [],
+     "prompt": "Un parking a 120 places et se remplit de 15 voitures par heure à partir de 8 h, sans départs. À quelle heure est-il plein ? Expliquez votre raisonnement.",
+     "follow_up": "Comment le résultat change-t-il si 5 voitures partent chaque heure ?",
+     "criteria": [
+       {"label": "Résultat correct", "weight": "1.5", "indicators": ["16 h", "8 heures"]},
+       {"label": "Raisonnement expliqué", "weight": "1.5", "indicators": ["calcul", "etapes", "verification"]}]},
+    {"category": "communication", "formation_kind": null, "difficulty": 1, "tags": [],
+     "prompt": "Racontez une situation où vous avez travaillé en équipe. Quel a été votre rôle ?",
+     "follow_up": "Comment avez-vous géré un désaccord ou une difficulté dans cette équipe ?",
+     "criteria": [
+       {"label": "Situation structurée", "weight": "1.0", "indicators": ["contexte", "action", "resultat"]},
+       {"label": "Rôle et collaboration", "weight": "2.0", "indicators": ["role", "ecoute", "resolution"]}]}
+  ]
+}
