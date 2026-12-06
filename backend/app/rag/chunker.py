@@ -7,7 +7,7 @@ from collections.abc import Iterable, Iterator
 from app.rag.types import Chunk, ExtractedPage
 
 _PARAGRAPH_BREAK = re.compile(r"\n\s*\n+")
-_SENTENCE_BREAK = re.compile(r"(?<=[.!?؟۔…])\s+")
+_SENTENCE_BREAK = re.compile(r"(?<=[.!?؟۔…])[ \t]+")
 
 
 def chunk_pages(
@@ -70,7 +70,7 @@ def _page_pieces(text: str, chunk_size: int) -> Iterator[tuple[str, str]]:
     """Yield normalized paragraphs, then sentences, then word-sized pieces."""
     first_piece_in_page = True
     for paragraph in _PARAGRAPH_BREAK.split(text):
-        paragraph = " ".join(paragraph.split())
+        paragraph = "\n".join(" ".join(line.split()) for line in paragraph.split("\n")).strip()
         if not paragraph:
             continue
 
@@ -82,38 +82,59 @@ def _page_pieces(text: str, chunk_size: int) -> Iterator[tuple[str, str]]:
         sentences = [part.strip() for part in _SENTENCE_BREAK.split(paragraph) if part.strip()]
         if not sentences:
             sentences = [paragraph]
-        for sentence_index, sentence in enumerate(sentences):
-            separator = "" if first_piece_in_page else ("\n\n" if sentence_index == 0 else " ")
+        first_sentence_in_paragraph = True
+        for sentence in sentences:
+            separator = "" if first_piece_in_page else ("\n\n" if first_sentence_in_paragraph else " ")
             if len(sentence) <= chunk_size:
                 yield sentence, separator
                 first_piece_in_page = False
+                first_sentence_in_paragraph = False
                 continue
 
+            first_piece_in_sentence = True
             for word_piece, word_separator in _split_sentence_by_words(sentence, chunk_size):
-                yield word_piece, separator if first_piece_in_page else word_separator
+                yield word_piece, separator if first_piece_in_sentence else word_separator
                 first_piece_in_page = False
+                first_sentence_in_paragraph = False
+                first_piece_in_sentence = False
 
 
 def _split_sentence_by_words(sentence: str, chunk_size: int) -> Iterator[tuple[str, str]]:
     current = ""
-    for word in sentence.split():
-        if len(word) > chunk_size:
-            if current:
-                yield current, " "
-                current = ""
-            for offset in range(0, len(word), chunk_size):
-                yield word[offset : offset + chunk_size], "" if offset else " "
+    current_separator = ""
+    pending_separator = ""
+    for token in re.findall(r"\S+|\s+", sentence):
+        if token.isspace():
+            pending_separator = token
             continue
 
-        candidate = f"{current} {word}" if current else word
+        word = token
+        if len(word) > chunk_size:
+            if current:
+                yield current, current_separator
+                current = ""
+                current_separator = ""
+            for offset in range(0, len(word), chunk_size):
+                yield (
+                    word[offset : offset + chunk_size],
+                    pending_separator if offset == 0 else "",
+                )
+            pending_separator = ""
+            continue
+
+        candidate = f"{current}{pending_separator}{word}" if current else word
         if len(candidate) <= chunk_size:
+            if not current:
+                current_separator = pending_separator
             current = candidate
         else:
-            yield current, " "
+            yield current, current_separator
             current = word
+            current_separator = pending_separator
+        pending_separator = ""
 
     if current:
-        yield current, " "
+        yield current, current_separator
 
 
 def _overlap_suffix(text: str, max_chars: int) -> str:

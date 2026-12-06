@@ -1,5 +1,38 @@
 # SmartCampus demo catalog seed
 
+## Load scraped IIT source data only
+
+`load_scraped_catalog.py` loads only rows emitted by the IIT scraper from
+[`iit_scraped_catalog.json`](iit_scraped_catalog.json). It is idempotent and
+updates by the catalog's natural keys. It refuses to replace a matching row
+already marked as demo data, does not delete rows, and never creates fictional
+programs, tuition fees, admission rules, users, or other records. Scraped rows
+are stored with `is_demo=false` and their source URL, consultation date, and
+`needs_review=true` in `source_note`.
+
+The current file contains 1 institution, 13 formations, 13 specialties, and 7
+subject labels. It contains no program, program-subject, or tuition-fee rows,
+because the scraper did not find the explicit academic year, duration, semester,
+credit, and fee details required by those tables. Missing facts are left empty.
+
+Run from the repository root in PowerShell:
+
+```powershell
+Set-Location .\backend
+..\.venv\Scripts\python.exe -m seed.load_scraped_catalog --dry-run
+..\.venv\Scripts\python.exe -m seed.load_scraped_catalog
+```
+
+The dry run validates the source and reports planned inserts/updates, then rolls
+back its transaction. The regular command applies all rows in one transaction
+and refuses to run when `APP_ENV` is production. It uses the current
+`APP_DB_*` settings and never needs or changes `DEMO_USER_PASSWORD`.
+
+The loader does not run Alembic. Apply the database migrations separately if
+you need the latest schema before using newer APIs.
+
+## Demo seed
+
 `demo_catalog.json` is a curated development seed composed from
 [`iit_scraped_catalog.json`](iit_scraped_catalog.json) plus explicitly fictional
 examples. The loader uses the existing SA-17 tables and does not create or
@@ -18,9 +51,9 @@ current schema. Names and emails in those rows are clearly marked as demo data.
 No personal contact details or real account data are included. The raw scrape
 file is left unchanged.
 
-Some French labels in the current scrape already contain Unicode replacement
-characters (`�`). They are preserved rather than guessed; correct or re-scrape
-those source records before presenting them as verified catalog text.
+The importer preserves the scraper's text; it does not repair spelling,
+encoding, or factual errors. Review the scraped content before presenting it as
+verified institutional guidance.
 
 ## Configure and run (PowerShell, from the repository root)
 

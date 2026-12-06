@@ -48,7 +48,9 @@ def migrated_schema(postgres_engine) -> Iterator[tuple[Connection, Config]]:
     schema_name = f"test_sa17_{uuid4().hex}"
     try:
         connection.execute(text(f'CREATE SCHEMA "{schema_name}"'))
-        connection.execute(text(f'SET LOCAL search_path TO "{schema_name}"'))
+        # Extensions such as pgvector are installed in public, while the test
+        # tables live in this isolated schema.
+        connection.execute(text(f'SET LOCAL search_path TO "{schema_name}", public'))
         config = Config(str(BACKEND_ROOT / "alembic.ini"))
         config.attributes["connection"] = connection
         command.upgrade(config, "head")

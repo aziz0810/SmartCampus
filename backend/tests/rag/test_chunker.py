@@ -68,6 +68,20 @@ def test_french_and_arabic_sentence_punctuation_is_preserved():
     assert all(len(chunk.text) <= 35 for chunk in chunks)
 
 
+def test_single_line_breaks_keep_table_rows_separate():
+    text = "Filière | Tarif\nLicence | 1000 TND\nIngénierie | 1500 TND"
+
+    chunks = chunk_pages(12, [ExtractedPage(text)], chunk_size=1200, chunk_overlap=200)
+
+    assert len(chunks) == 1
+    assert chunks[0].text == text
+    assert chunks[0].text.splitlines() == [
+        "Filière | Tarif",
+        "Licence | 1000 TND",
+        "Ingénierie | 1500 TND",
+    ]
+
+
 def test_empty_input_is_skipped_and_outputs_are_deterministic():
     pages = [
         ExtractedPage("  \n\n  ", page_number=1),
