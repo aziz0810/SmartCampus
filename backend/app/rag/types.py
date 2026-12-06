@@ -45,3 +45,11 @@ class RetrievedPassage:
     section: str | None
     text: str
     score: float
+
+
+@dataclass(frozen=True, slots=True)
+class GroundedAnswer:
+    text: str
+    used_passages: tuple[RetrievedPassage, ...]
+    model: str
+    grounded: bool
