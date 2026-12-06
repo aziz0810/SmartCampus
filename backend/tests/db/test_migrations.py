@@ -31,6 +31,20 @@ def test_document_passage_migration_can_be_downgraded_and_upgraded(migrated_sche
     assert "document_passage" in inspect(connection).get_table_names()
 
 
+def test_passage_hnsw_index_migration_can_be_downgraded_and_upgraded(migrated_schema):
+    connection, config = migrated_schema
+    expected_index = "ix_document_passage_embedding_hnsw"
+
+    assert expected_index in {item["name"] for item in inspect(connection).get_indexes("document_passage")}
+    command.downgrade(config, "69d9d8a8ff18")
+    assert expected_index not in {
+        item["name"] for item in inspect(connection).get_indexes("document_passage")
+    }
+
+    command.upgrade(config, "head")
+    assert expected_index in {item["name"] for item in inspect(connection).get_indexes("document_passage")}
+
+
 def test_alembic_metadata_drift_is_empty(migrated_schema):
     connection, _ = migrated_schema
     context = MigrationContext.configure(connection, opts={"compare_type": True})

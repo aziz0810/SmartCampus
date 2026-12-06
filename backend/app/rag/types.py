@@ -31,3 +31,17 @@ class EmbeddedChunk:
     chunk: Chunk
     embedding: tuple[float, ...]
     model: str
+
+
+@dataclass(frozen=True, slots=True)
+class RetrievedPassage:
+    passage_id: int
+    document_id: int
+    version_id: int
+    title: str
+    category: str
+    institution: str
+    page_number: int | None
+    section: str | None
+    text: str
+    score: float
