@@ -41,3 +41,10 @@ def test_rag_top_k_must_be_between_one_and_fifty(value):
 def test_rag_min_score_must_be_a_cosine_similarity(value):
     with pytest.raises(ValidationError):
         _settings(rag_min_score=value)
+
+
+def test_rag_context_max_chars_defaults_and_bounds():
+    assert _settings().rag_context_max_chars == 10000
+    for value in (255, 50001):
+        with pytest.raises(ValidationError):
+            _settings(rag_context_max_chars=value)
