@@ -22,8 +22,22 @@ def test_embedding_and_chunking_settings_defaults():
     assert config.embedding_batch_size == 32
     assert config.chunk_size == 1200
     assert config.chunk_overlap == 200
+    assert config.rag_top_k == 5
+    assert config.rag_min_score == 0.0
 
 
 def test_chunk_overlap_must_be_smaller_than_chunk_size():
     with pytest.raises(ValidationError):
         _settings(chunk_size=200, chunk_overlap=200)
+
+
+@pytest.mark.parametrize("value", [0, 51])
+def test_rag_top_k_must_be_between_one_and_fifty(value):
+    with pytest.raises(ValidationError):
+        _settings(rag_top_k=value)
+
+
+@pytest.mark.parametrize("value", [-1.01, 1.01])
+def test_rag_min_score_must_be_a_cosine_similarity(value):
+    with pytest.raises(ValidationError):
+        _settings(rag_min_score=value)

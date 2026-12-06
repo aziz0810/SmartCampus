@@ -170,6 +170,13 @@ class DocumentPassage(Base):
         CheckConstraint("chunk_index >= 0", name="chunk_index_nonnegative"),
         CheckConstraint("length(text) > 0", name="text_nonempty"),
         CheckConstraint("length(content_sha256) = 64", name="content_sha256_length"),
+        Index(
+            "ix_document_passage_embedding_hnsw",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+            postgresql_with={"m": 16, "ef_construction": 64},
+        ).ddl_if(dialect="postgresql"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
