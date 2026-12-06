@@ -11,6 +11,7 @@ from typing import Any
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.orm import Session
 
+from app.agent.application_tools import register_application_tools
 from app.agent.business_tools import register_business_tools
 from app.agent.catalog_tools import register_catalog_tools
 from app.agent.config_service import tools_enabled_for_actor
@@ -55,6 +56,7 @@ def build_default_registry() -> ToolRegistry:
     register_catalog_tools(registry)
     register_orientation_tool(registry)
     register_business_tools(registry)
+    register_application_tools(registry)
     return registry
 
 
