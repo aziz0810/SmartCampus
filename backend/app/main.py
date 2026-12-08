@@ -17,6 +17,7 @@ from app.api.conversations import router as conversations_router
 from app.api.documents import router as documents_router
 from app.api.interviews import router as interviews_router
 from app.api.requests import router as requests_router
+from app.api.rag import router as rag_router
 from app.api.responsible import admin_router, responsible_router
 from app.api.visitor_sessions import router as visitor_sessions_router
 from app.config import settings
@@ -50,6 +51,7 @@ app.include_router(interviews_router)
 app.include_router(responsible_router)
 app.include_router(admin_router)
 app.include_router(documents_router)
+app.include_router(rag_router)
 app.include_router(llm_router)
 app.include_router(llm_health_router)
 
