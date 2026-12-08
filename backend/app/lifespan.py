@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.config import settings
 from app.llm.base import LLMError
 from app.llm.factory import create_chat_service
+from app.rag.factory import create_embedding_provider
 from app.services.visitor_sessions import purge_expired_visitor_sessions
 
 logger = logging.getLogger(__name__)
@@ -28,7 +29,9 @@ async def _cleanup_expired_sessions() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     chat_service = create_chat_service()
+    embedding_provider = create_embedding_provider()
     app.state.chat_service = chat_service
+    app.state.embedding_provider = embedding_provider
     cleanup_task = asyncio.create_task(_cleanup_expired_sessions())
     try:
         if settings.llm_warmup_on_startup:
@@ -48,4 +51,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         cleanup_task.cancel()
         with suppress(asyncio.CancelledError):
             await cleanup_task
-        await chat_service.provider.close()
+        try:
+            await chat_service.provider.close()
+        finally:
+            await embedding_provider.close()

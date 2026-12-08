@@ -84,6 +84,18 @@ def _get_authorized_session(
     return session
 
 
+def get_session_for_access_token(db: Session, access_token: str) -> VisitorSession:
+    """Resolve and validate a visitor session using its bearer token alone."""
+    token_hash = _token_hash(access_token)
+    session = db.scalar(
+        select(VisitorSession).where(VisitorSession.token_hash == token_hash)
+    )
+    if session is None or not secrets.compare_digest(session.token_hash, token_hash):
+        raise InvalidVisitorToken
+    _ensure_not_expired(db, session)
+    return session
+
+
 def _ensure_not_expired(db: Session, session: VisitorSession) -> None:
     expires_at = session.expires_at
     if expires_at.tzinfo is None:
