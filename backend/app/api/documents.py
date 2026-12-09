@@ -24,6 +24,7 @@ from app.schemas.documents import (
     DocumentUpdate,
     DownloadLink,
     EventOut,
+    SyncJobOut,
     UploadOut,
     VersionOut,
 )
@@ -92,6 +93,7 @@ def _detail(db: Session, document: Document) -> DocumentDetail:
         **_out(db, document).model_dump(),
         versions=[VersionOut.model_validate(v) for v in documents.versions(db, document.id)],
         events=[EventOut.model_validate(e) for e in documents.events(db, document.id)],
+        sync_jobs=[SyncJobOut.model_validate(j) for j in documents.sync_jobs(db, document.id)],
     )
 
 

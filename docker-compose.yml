@@ -1,3 +1,35 @@
+# Settings shared by the API, the Celery worker and beat (same code, same .env).
+x-backend-env: &backend-env
+  APP_ENV: ${APP_ENV:-development}
+  APP_DB_NAME: ${APP_DB_NAME}
+  APP_DB_USER: ${APP_DB_USER}
+  APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+  DB_HOST: db
+  DB_PORT: 5432
+  LLM_MODEL: "${LLM_MODEL:-qwen3:8b}"
+  LLM_BASE_URL: "${OLLAMA_CONTAINER_BASE_URL:-http://host.docker.internal:11434}"
+  EMBEDDING_MODEL: ${EMBEDDING_MODEL:-bge-m3}
+  EMBEDDING_DIMENSION: ${EMBEDDING_DIMENSION:-1024}
+  EMBEDDING_BATCH_SIZE: ${EMBEDDING_BATCH_SIZE:-32}
+  CHUNK_SIZE: ${CHUNK_SIZE:-1200}
+  CHUNK_OVERLAP: ${CHUNK_OVERLAP:-200}
+  FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000}
+  VISITOR_SESSION_TTL_HOURS: ${VISITOR_SESSION_TTL_HOURS:-24}
+  VISITOR_SESSION_MAX_MESSAGES: ${VISITOR_SESSION_MAX_MESSAGES:-100}
+  VISITOR_MEMORY_MAX_MESSAGES: ${VISITOR_MEMORY_MAX_MESSAGES:-20}
+  VISITOR_MESSAGE_MAX_LENGTH: ${VISITOR_MESSAGE_MAX_LENGTH:-4000}
+  JWT_SECRET_KEY: ${JWT_SECRET_KEY:-}
+  JWT_ACCESS_TOKEN_TTL_MINUTES: ${JWT_ACCESS_TOKEN_TTL_MINUTES:-30}
+  REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-7}
+  S3_ENDPOINT_URL: http://seaweedfs:8333
+  S3_PUBLIC_ENDPOINT_URL: http://localhost:${S3_PORT:-8333}
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+  S3_SECRET_KEY: ${S3_SECRET_KEY}
+  S3_BUCKET: ${S3_BUCKET:-smartcampus-documents}
+  DOCUMENT_MAX_UPLOAD_MB: ${DOCUMENT_MAX_UPLOAD_MB:-20}
+  # SA-49: Celery task queue for document indexing.
+  CELERY_BROKER_URL: redis://redis:6379/0
+
 services:
   db:
     image: pgvector/pgvector:pg16
@@ -41,44 +73,34 @@ services:
       timeout: 3s
       retries: 20
 
+  redis:
+    # SA-49: Celery task queue. Jobs themselves are kept in PostgreSQL
+    # (document_sync_job), so the queue needs no persistence.
+    image: redis:7-alpine
+    container_name: smartcampus-redis
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   backend:
     profiles: ["apps"]
     extra_hosts:
       - "host.docker.internal:host-gateway"
     build:
       context: ./backend
-    environment:
-      APP_ENV: ${APP_ENV:-development}
-      APP_DB_NAME: ${APP_DB_NAME}
-      APP_DB_USER: ${APP_DB_USER}
-      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
-      DB_HOST: db
-      DB_PORT: 5432
-      LLM_MODEL: "${LLM_MODEL:-qwen3:8b}"
-      LLM_BASE_URL: "${OLLAMA_CONTAINER_BASE_URL:-http://host.docker.internal:11434}"
-      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-bge-m3}
-      EMBEDDING_DIMENSION: ${EMBEDDING_DIMENSION:-1024}
-      EMBEDDING_BATCH_SIZE: ${EMBEDDING_BATCH_SIZE:-32}
-      CHUNK_SIZE: ${CHUNK_SIZE:-1200}
-      CHUNK_OVERLAP: ${CHUNK_OVERLAP:-200}
-      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000}
-      VISITOR_SESSION_TTL_HOURS: ${VISITOR_SESSION_TTL_HOURS:-24}
-      VISITOR_SESSION_MAX_MESSAGES: ${VISITOR_SESSION_MAX_MESSAGES:-100}
-      VISITOR_MEMORY_MAX_MESSAGES: ${VISITOR_MEMORY_MAX_MESSAGES:-20}
-      VISITOR_MESSAGE_MAX_LENGTH: ${VISITOR_MESSAGE_MAX_LENGTH:-4000}
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-}
-      JWT_ACCESS_TOKEN_TTL_MINUTES: ${JWT_ACCESS_TOKEN_TTL_MINUTES:-30}
-      REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-7}
-      S3_ENDPOINT_URL: http://seaweedfs:8333
-      S3_PUBLIC_ENDPOINT_URL: http://localhost:${S3_PORT:-8333}
-      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
-      S3_SECRET_KEY: ${S3_SECRET_KEY}
-      S3_BUCKET: ${S3_BUCKET:-smartcampus-documents}
-      DOCUMENT_MAX_UPLOAD_MB: ${DOCUMENT_MAX_UPLOAD_MB:-20}
+    environment: *backend-env
     depends_on:
       db:
         condition: service_healthy
       seaweedfs:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     ports:
       - "127.0.0.1:8000:8000"
@@ -94,6 +116,40 @@ services:
       timeout: 5s
       retries: 6
       start_period: 10s
+    volumes:
+      - ./backend:/workspace/backend
+
+  worker:
+    # SA-49: runs document indexing jobs (extraction, passages, embeddings).
+    profiles: ["apps"]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    build:
+      context: ./backend
+    environment: *backend-env
+    command: ["celery", "-A", "app.workers.celery_app", "worker", "--loglevel=info", "--concurrency=1"]
+    depends_on:
+      db:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./backend:/workspace/backend
+
+  beat:
+    # SA-49: every minute, sends again the jobs still pending (lost messages).
+    profiles: ["apps"]
+    build:
+      context: ./backend
+    environment: *backend-env
+    command: ["celery", "-A", "app.workers.celery_app", "beat", "--loglevel=info", "--schedule=/tmp/celerybeat-schedule"]
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     volumes:
       - ./backend:/workspace/backend
 

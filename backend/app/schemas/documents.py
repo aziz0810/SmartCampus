@@ -39,6 +39,24 @@ class EventOut(BaseModel):
     occurred_at: datetime
 
 
+class SyncJobOut(BaseModel):
+    """SA-49: indexing of the document for the chatbot search."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    event_id: int
+    version_id: int | None
+    action: str  # index | reindex | remove
+    status: str  # pending | running | done | failed
+    attempts: int
+    passages_count: int | None
+    last_error: str | None
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
 class DocumentOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -60,6 +78,7 @@ class DocumentOut(BaseModel):
 class DocumentDetail(DocumentOut):
     versions: list[VersionOut]
     events: list[EventOut]
+    sync_jobs: list[SyncJobOut]
 
 
 class DocumentUpdate(BaseModel):

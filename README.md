@@ -260,6 +260,28 @@ Seuls les documents publiés sont indexés, donc un brouillon ne crée aucune t�
 
 Un fichier identique (`unchanged`) ou une modification sans vrai changement n'enregistre rien.
 
+### Indexation en arrière-plan (SA-49, Celery + Redis)
+
+Comme prévu dans l'architecture technique, les tâches de `document_sync_job` sont exécutées par un worker **Celery**, avec **Redis** comme file d'attente. La table reste la seule source de vérité : le message Celery ne contient que l'identifiant de la tâche.
+
+1. Après l'enregistrement d'un changement (SA-48), l'API envoie l'identifiant de la nouvelle tâche à Redis. Si Redis est indisponible, la requête réussit quand même : la tâche reste `pending`.
+2. Le worker verrouille la tâche (`FOR UPDATE SKIP LOCKED`) : deux workers ne traitent jamais la même tâche. Elle passe `running` (`attempts` + 1).
+3. `index` / `reindex` : extraction du texte si elle n'est pas faite (SA-44), puis passages et embeddings (SA-45) enregistrés dans `document_passage` à la place des anciens (SA-46). `remove` : suppression des passages du document.
+4. Fin : `done` avec `passages_count`, ou `failed` avec la raison dans `last_error` (extraction impossible, Ollama indisponible, stockage indisponible...). Une tâche dépassée (version remplacée, document retiré) se termine `done` sans rien indexer : la tâche plus récente s'en charge.
+5. **Celery beat** renvoie chaque minute les tâches encore `pending` depuis plus de `SYNC_RESEND_AFTER_SECONDS` (60 s), par exemple après une panne de Redis.
+
+L'état est visible dans `GET /api/v1/admin/documents/{id}` (champ `sync_jobs`). La relance des tâches échouées est prévue dans SA-50.
+
+```bash
+make up            # API + worker + beat + Redis (docker compose --profile apps)
+make queue         # Redis seul, pour lancer le worker sur son PC :
+cd backend
+celery -A app.workers.celery_app worker --loglevel=info --pool=solo   # --pool=solo sous Windows
+celery -A app.workers.celery_app beat --loglevel=info
+```
+
+Sur son PC, mettre `CELERY_BROKER_URL=redis://127.0.0.1:6379/0` dans `.env` (avec `localhost`, chaque connexion prend ~4 s sous Windows). Sans `CELERY_BROKER_URL`, les tâches sont enregistrées mais jamais envoyées (cas des tests et de la CI). Le worker a besoin d'Ollama avec le modèle d'embeddings (`ollama pull bge-m3`).
+
 ## Préinscriptions, équivalences et rendez-vous (SA-70/71/72/74/75)
 
 Toutes les routes sont sous `/api/v1`. Un candidat ne voit que ses propres

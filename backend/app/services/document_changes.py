@@ -8,7 +8,9 @@ transaction as the action it writes:
   that the background processing (SA-49) will pick up.
 
 Both are committed with the action itself, or not at all: a change can never
-be saved without its job.
+be saved without its job. Once the transaction is committed, the new job ids
+are sent to the Celery worker (SA-49, ``app.workers``); if that fails, the jobs
+stay ``pending`` and Celery beat sends them again.
 
 Only published documents are searchable, so drafts never create a job:
 
@@ -28,10 +30,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import event, select
+from sqlalchemy.orm import Session, SessionTransaction
 
 from app.models.documents import Document, DocumentEvent, DocumentSyncJob, DocumentVersion
+
+_NEW_JOBS = "smartcampus_new_sync_job_ids"  # key in Session.info
 
 
 def _current_version_id(db: Session, document_id: int) -> int | None:
@@ -94,12 +98,32 @@ def record_change(
             # A published document always has a current version (publish
             # refuses a document without file); fail loudly if not.
             raise RuntimeError(f"Document {document.id} has no current version to index.")
-        db.add(
-            DocumentSyncJob(
-                event_id=event.id,
-                document_id=document.id,
-                version_id=job_version_id,
-                action=action,
-            )
+        job = DocumentSyncJob(
+            event_id=event.id,
+            document_id=document.id,
+            version_id=job_version_id,
+            action=action,
         )
+        db.add(job)
+        db.flush()
+        db.info.setdefault(_NEW_JOBS, []).append(job.id)
     return event
+
+
+# --- SA-49: send the new jobs to the worker after the commit -------------------------
+
+
+@event.listens_for(Session, "after_commit")
+def _send_new_jobs(session: Session) -> None:
+    job_ids = session.info.pop(_NEW_JOBS, None)
+    if job_ids:
+        from app.workers.dispatch import send_sync_jobs
+
+        send_sync_jobs(job_ids)
+
+
+@event.listens_for(Session, "after_soft_rollback")
+def _forget_new_jobs(session: Session, previous_transaction: SessionTransaction) -> None:
+    # The whole transaction was rolled back: its jobs do not exist.
+    if previous_transaction.parent is None:
+        session.info.pop(_NEW_JOBS, None)

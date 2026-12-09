@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.roles import effective_staff_permissions, is_responsible_role
 from app.models.catalog import Formation, Institution
-from app.models.documents import Document, DocumentEvent, DocumentVersion
+from app.models.documents import Document, DocumentEvent, DocumentSyncJob, DocumentVersion
 from app.models.identity import AppUser
 from app.schemas.documents import DocumentUpdate
 from app.services.document_changes import record_change
@@ -150,6 +150,17 @@ def events(db: Session, document_id: int) -> list[DocumentEvent]:
             select(DocumentEvent)
             .where(DocumentEvent.document_id == document_id)
             .order_by(DocumentEvent.occurred_at, DocumentEvent.id)
+        )
+    )
+
+
+def sync_jobs(db: Session, document_id: int) -> list[DocumentSyncJob]:
+    """SA-49: the document's indexing jobs, oldest first."""
+    return list(
+        db.scalars(
+            select(DocumentSyncJob)
+            .where(DocumentSyncJob.document_id == document_id)
+            .order_by(DocumentSyncJob.id)
         )
     )
 
