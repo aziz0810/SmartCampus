@@ -1,0 +1,1257 @@
+{
+  "date": "2026-12-09T14:02:17+00:00",
+  "embedding_model": "bge-m3",
+  "chat_model": null,
+  "search": {
+    "1200:200": {
+      "hit@1": 0.932,
+      "hit@3": 1.0,
+      "hit@5": 1.0,
+      "mrr": 0.962,
+      "score_answerable_min": 0.4997,
+      "score_without_answer_max": 0.6559,
+      "best_min_score": 0.51,
+      "separation_at_best": 0.907,
+      "misses": [
+        {
+          "id": "rag-003",
+          "answerable": true,
+          "rank": 2,
+          "top_score": 0.6334,
+          "top_page": "formations-info p.2"
+        },
+        {
+          "id": "rag-006",
+          "answerable": true,
+          "rank": 3,
+          "top_score": 0.7273,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-041",
+          "answerable": true,
+          "rank": 2,
+          "top_score": 0.5584,
+          "top_page": "prerequis p.1"
+        }
+      ],
+      "rows": [
+        {
+          "id": "rag-001",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6832,
+          "top_page": "frais-2026 p.1"
+        },
+        {
+          "id": "rag-002",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.765,
+          "top_page": "frais-2026 p.1"
+        },
+        {
+          "id": "rag-003",
+          "answerable": true,
+          "rank": 2,
+          "top_score": 0.6334,
+          "top_page": "formations-info p.2"
+        },
+        {
+          "id": "rag-004",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.5998,
+          "top_page": "frais-2026 p.1"
+        },
+        {
+          "id": "rag-005",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.5369,
+          "top_page": "frais-2026 p.1"
+        },
+        {
+          "id": "rag-006",
+          "answerable": true,
+          "rank": 3,
+          "top_score": 0.7273,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-007",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7093,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-008",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6897,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-009",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.5718,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-010",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.5611,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-011",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.5513,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-012",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.5152,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-013",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.4997,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-014",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6876,
+          "top_page": "frais-2026 p.3"
+        },
+        {
+          "id": "rag-015",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6523,
+          "top_page": "frais-2026 p.3"
+        },
+        {
+          "id": "rag-016",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7573,
+          "top_page": "admission-2026 p.1"
+        },
+        {
+          "id": "rag-017",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7153,
+          "top_page": "admission-2026 p.1"
+        },
+        {
+          "id": "rag-018",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6875,
+          "top_page": "admission-2026 p.1"
+        },
+        {
+          "id": "rag-019",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6244,
+          "top_page": "admission-2026 p.1"
+        },
+        {
+          "id": "rag-020",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7013,
+          "top_page": "admission-2026 p.2"
+        },
+        {
+          "id": "rag-021",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.717,
+          "top_page": "admission-2026 p.2"
+        },
+        {
+          "id": "rag-022",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6914,
+          "top_page": "admission-2026 p.2"
+        },
+        {
+          "id": "rag-023",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7147,
+          "top_page": "admission-2026 p.2"
+        },
+        {
+          "id": "rag-024",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6409,
+          "top_page": "admission-2026 p.3"
+        },
+        {
+          "id": "rag-025",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.5792,
+          "top_page": "admission-2026 p.3"
+        },
+        {
+          "id": "rag-026",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6831,
+          "top_page": "candidature-2026 p.1"
+        },
+        {
+          "id": "rag-027",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6506,
+          "top_page": "candidature-2026 p.1"
+        },
+        {
+          "id": "rag-028",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6187,
+          "top_page": "candidature-2026 p.2"
+        },
+        {
+          "id": "rag-029",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.5462,
+          "top_page": "candidature-2026 p.2"
+        },
+        {
+          "id": "rag-030",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7303,
+          "top_page": "candidature-2026 p.2"
+        },
+        {
+          "id": "rag-031",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.666,
+          "top_page": "candidature-2026 p.2"
+        },
+        {
+          "id": "rag-032",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6847,
+          "top_page": "candidature-2026 p.2"
+        },
+        {
+          "id": "rag-033",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7177,
+          "top_page": "formations-info p.1"
+        },
+        {
+          "id": "rag-034",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7158,
+          "top_page": "formations-info p.1"
+        },
+        {
+          "id": "rag-035",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6905,
+          "top_page": "formations-info p.2"
+        },
+        {
+          "id": "rag-036",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7142,
+          "top_page": "formations-info p.3"
+        },
+        {
+          "id": "rag-037",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7278,
+          "top_page": "formations-info p.3"
+        },
+        {
+          "id": "rag-038",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6937,
+          "top_page": "prerequis p.1"
+        },
+        {
+          "id": "rag-039",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7176,
+          "top_page": "prerequis p.1"
+        },
+        {
+          "id": "rag-040",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7371,
+          "top_page": "prerequis p.2"
+        },
+        {
+          "id": "rag-041",
+          "answerable": true,
+          "rank": 2,
+          "top_score": 0.5584,
+          "top_page": "prerequis p.1"
+        },
+        {
+          "id": "rag-042",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.67,
+          "top_page": "reglement p.1"
+        },
+        {
+          "id": "rag-043",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6143,
+          "top_page": "reglement p.2"
+        },
+        {
+          "id": "rag-044",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.5911,
+          "top_page": "reglement p.2"
+        },
+        {
+          "id": "rag-045",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.4459,
+          "top_page": "frais-2026 p.1"
+        },
+        {
+          "id": "rag-046",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.5765,
+          "top_page": "frais-2026 p.1"
+        },
+        {
+          "id": "rag-047",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.491,
+          "top_page": "admission-2026 p.3"
+        },
+        {
+          "id": "rag-048",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.5072,
+          "top_page": "frais-2026 p.1"
+        },
+        {
+          "id": "rag-049",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.6559,
+          "top_page": "frais-2026 p.1"
+        },
+        {
+          "id": "rag-050",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.4794,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-051",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.6355,
+          "top_page": "candidature-2026 p.2"
+        },
+        {
+          "id": "rag-052",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.6002,
+          "top_page": "formations-info p.2"
+        },
+        {
+          "id": "rag-053",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.3633,
+          "top_page": "reglement p.2"
+        },
+        {
+          "id": "rag-054",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.3782,
+          "top_page": "admission-2026 p.3"
+        }
+      ],
+      "passages": 15
+    },
+    "600:100": {
+      "hit@1": 0.932,
+      "hit@3": 1.0,
+      "hit@5": 1.0,
+      "mrr": 0.962,
+      "score_answerable_min": 0.4997,
+      "score_without_answer_max": 0.6559,
+      "best_min_score": 0.51,
+      "separation_at_best": 0.907,
+      "misses": [
+        {
+          "id": "rag-003",
+          "answerable": true,
+          "rank": 2,
+          "top_score": 0.6334,
+          "top_page": "formations-info p.2"
+        },
+        {
+          "id": "rag-006",
+          "answerable": true,
+          "rank": 3,
+          "top_score": 0.7273,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-041",
+          "answerable": true,
+          "rank": 2,
+          "top_score": 0.5584,
+          "top_page": "prerequis p.1"
+        }
+      ],
+      "rows": [
+        {
+          "id": "rag-001",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6832,
+          "top_page": "frais-2026 p.1"
+        },
+        {
+          "id": "rag-002",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.765,
+          "top_page": "frais-2026 p.1"
+        },
+        {
+          "id": "rag-003",
+          "answerable": true,
+          "rank": 2,
+          "top_score": 0.6334,
+          "top_page": "formations-info p.2"
+        },
+        {
+          "id": "rag-004",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.5998,
+          "top_page": "frais-2026 p.1"
+        },
+        {
+          "id": "rag-005",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.5369,
+          "top_page": "frais-2026 p.1"
+        },
+        {
+          "id": "rag-006",
+          "answerable": true,
+          "rank": 3,
+          "top_score": 0.7273,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-007",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7093,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-008",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6897,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-009",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.5718,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-010",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.5611,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-011",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.5513,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-012",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.5152,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-013",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.4997,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-014",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6876,
+          "top_page": "frais-2026 p.3"
+        },
+        {
+          "id": "rag-015",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6523,
+          "top_page": "frais-2026 p.3"
+        },
+        {
+          "id": "rag-016",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7573,
+          "top_page": "admission-2026 p.1"
+        },
+        {
+          "id": "rag-017",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7153,
+          "top_page": "admission-2026 p.1"
+        },
+        {
+          "id": "rag-018",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6875,
+          "top_page": "admission-2026 p.1"
+        },
+        {
+          "id": "rag-019",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6244,
+          "top_page": "admission-2026 p.1"
+        },
+        {
+          "id": "rag-020",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7013,
+          "top_page": "admission-2026 p.2"
+        },
+        {
+          "id": "rag-021",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.717,
+          "top_page": "admission-2026 p.2"
+        },
+        {
+          "id": "rag-022",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6914,
+          "top_page": "admission-2026 p.2"
+        },
+        {
+          "id": "rag-023",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7147,
+          "top_page": "admission-2026 p.2"
+        },
+        {
+          "id": "rag-024",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6409,
+          "top_page": "admission-2026 p.3"
+        },
+        {
+          "id": "rag-025",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.5792,
+          "top_page": "admission-2026 p.3"
+        },
+        {
+          "id": "rag-026",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6831,
+          "top_page": "candidature-2026 p.1"
+        },
+        {
+          "id": "rag-027",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6506,
+          "top_page": "candidature-2026 p.1"
+        },
+        {
+          "id": "rag-028",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6187,
+          "top_page": "candidature-2026 p.2"
+        },
+        {
+          "id": "rag-029",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.5462,
+          "top_page": "candidature-2026 p.2"
+        },
+        {
+          "id": "rag-030",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7303,
+          "top_page": "candidature-2026 p.2"
+        },
+        {
+          "id": "rag-031",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.666,
+          "top_page": "candidature-2026 p.2"
+        },
+        {
+          "id": "rag-032",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6847,
+          "top_page": "candidature-2026 p.2"
+        },
+        {
+          "id": "rag-033",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7177,
+          "top_page": "formations-info p.1"
+        },
+        {
+          "id": "rag-034",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7158,
+          "top_page": "formations-info p.1"
+        },
+        {
+          "id": "rag-035",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6905,
+          "top_page": "formations-info p.2"
+        },
+        {
+          "id": "rag-036",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7142,
+          "top_page": "formations-info p.3"
+        },
+        {
+          "id": "rag-037",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7278,
+          "top_page": "formations-info p.3"
+        },
+        {
+          "id": "rag-038",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6937,
+          "top_page": "prerequis p.1"
+        },
+        {
+          "id": "rag-039",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7176,
+          "top_page": "prerequis p.1"
+        },
+        {
+          "id": "rag-040",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7371,
+          "top_page": "prerequis p.2"
+        },
+        {
+          "id": "rag-041",
+          "answerable": true,
+          "rank": 2,
+          "top_score": 0.5584,
+          "top_page": "prerequis p.1"
+        },
+        {
+          "id": "rag-042",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.67,
+          "top_page": "reglement p.1"
+        },
+        {
+          "id": "rag-043",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6143,
+          "top_page": "reglement p.2"
+        },
+        {
+          "id": "rag-044",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.5911,
+          "top_page": "reglement p.2"
+        },
+        {
+          "id": "rag-045",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.4459,
+          "top_page": "frais-2026 p.1"
+        },
+        {
+          "id": "rag-046",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.5765,
+          "top_page": "frais-2026 p.1"
+        },
+        {
+          "id": "rag-047",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.491,
+          "top_page": "admission-2026 p.3"
+        },
+        {
+          "id": "rag-048",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.5072,
+          "top_page": "frais-2026 p.1"
+        },
+        {
+          "id": "rag-049",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.6559,
+          "top_page": "frais-2026 p.1"
+        },
+        {
+          "id": "rag-050",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.4794,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-051",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.6355,
+          "top_page": "candidature-2026 p.2"
+        },
+        {
+          "id": "rag-052",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.6002,
+          "top_page": "formations-info p.2"
+        },
+        {
+          "id": "rag-053",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.3633,
+          "top_page": "reglement p.2"
+        },
+        {
+          "id": "rag-054",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.3782,
+          "top_page": "admission-2026 p.3"
+        }
+      ],
+      "passages": 15
+    },
+    "300:50": {
+      "hit@1": 0.909,
+      "hit@3": 0.977,
+      "hit@5": 1.0,
+      "mrr": 0.948,
+      "score_answerable_min": 0.5137,
+      "score_without_answer_max": 0.6497,
+      "best_min_score": 0.57,
+      "separation_at_best": 0.907,
+      "misses": [
+        {
+          "id": "rag-006",
+          "answerable": true,
+          "rank": 5,
+          "top_score": 0.7412,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-017",
+          "answerable": true,
+          "rank": 2,
+          "top_score": 0.6758,
+          "top_page": "admission-2026 p.2"
+        },
+        {
+          "id": "rag-019",
+          "answerable": true,
+          "rank": 2,
+          "top_score": 0.6933,
+          "top_page": "admission-2026 p.2"
+        },
+        {
+          "id": "rag-022",
+          "answerable": true,
+          "rank": 2,
+          "top_score": 0.706,
+          "top_page": "candidature-2026 p.2"
+        }
+      ],
+      "rows": [
+        {
+          "id": "rag-001",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6968,
+          "top_page": "frais-2026 p.1"
+        },
+        {
+          "id": "rag-002",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7519,
+          "top_page": "frais-2026 p.1"
+        },
+        {
+          "id": "rag-003",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6564,
+          "top_page": "frais-2026 p.1"
+        },
+        {
+          "id": "rag-004",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6131,
+          "top_page": "frais-2026 p.1"
+        },
+        {
+          "id": "rag-005",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.5353,
+          "top_page": "frais-2026 p.1"
+        },
+        {
+          "id": "rag-006",
+          "answerable": true,
+          "rank": 5,
+          "top_score": 0.7412,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-007",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.739,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-008",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7139,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-009",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.5762,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-010",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.592,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-011",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6307,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-012",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.5908,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-013",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.5903,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-014",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6876,
+          "top_page": "frais-2026 p.3"
+        },
+        {
+          "id": "rag-015",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6523,
+          "top_page": "frais-2026 p.3"
+        },
+        {
+          "id": "rag-016",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7181,
+          "top_page": "admission-2026 p.1"
+        },
+        {
+          "id": "rag-017",
+          "answerable": true,
+          "rank": 2,
+          "top_score": 0.6758,
+          "top_page": "admission-2026 p.2"
+        },
+        {
+          "id": "rag-018",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6755,
+          "top_page": "admission-2026 p.1"
+        },
+        {
+          "id": "rag-019",
+          "answerable": true,
+          "rank": 2,
+          "top_score": 0.6933,
+          "top_page": "admission-2026 p.2"
+        },
+        {
+          "id": "rag-020",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7002,
+          "top_page": "admission-2026 p.2"
+        },
+        {
+          "id": "rag-021",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6997,
+          "top_page": "admission-2026 p.2"
+        },
+        {
+          "id": "rag-022",
+          "answerable": true,
+          "rank": 2,
+          "top_score": 0.706,
+          "top_page": "candidature-2026 p.2"
+        },
+        {
+          "id": "rag-023",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7579,
+          "top_page": "admission-2026 p.2"
+        },
+        {
+          "id": "rag-024",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6656,
+          "top_page": "admission-2026 p.3"
+        },
+        {
+          "id": "rag-025",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.5137,
+          "top_page": "admission-2026 p.3"
+        },
+        {
+          "id": "rag-026",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6739,
+          "top_page": "candidature-2026 p.1"
+        },
+        {
+          "id": "rag-027",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.64,
+          "top_page": "candidature-2026 p.1"
+        },
+        {
+          "id": "rag-028",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6312,
+          "top_page": "candidature-2026 p.2"
+        },
+        {
+          "id": "rag-029",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.5727,
+          "top_page": "candidature-2026 p.2"
+        },
+        {
+          "id": "rag-030",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7493,
+          "top_page": "candidature-2026 p.2"
+        },
+        {
+          "id": "rag-031",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7019,
+          "top_page": "candidature-2026 p.2"
+        },
+        {
+          "id": "rag-032",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6988,
+          "top_page": "candidature-2026 p.2"
+        },
+        {
+          "id": "rag-033",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7087,
+          "top_page": "formations-info p.1"
+        },
+        {
+          "id": "rag-034",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6752,
+          "top_page": "formations-info p.1"
+        },
+        {
+          "id": "rag-035",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6288,
+          "top_page": "formations-info p.2"
+        },
+        {
+          "id": "rag-036",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7227,
+          "top_page": "formations-info p.3"
+        },
+        {
+          "id": "rag-037",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7299,
+          "top_page": "formations-info p.3"
+        },
+        {
+          "id": "rag-038",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6937,
+          "top_page": "prerequis p.1"
+        },
+        {
+          "id": "rag-039",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.7176,
+          "top_page": "prerequis p.1"
+        },
+        {
+          "id": "rag-040",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.739,
+          "top_page": "prerequis p.2"
+        },
+        {
+          "id": "rag-041",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6943,
+          "top_page": "prerequis p.2"
+        },
+        {
+          "id": "rag-042",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.67,
+          "top_page": "reglement p.1"
+        },
+        {
+          "id": "rag-043",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6235,
+          "top_page": "reglement p.2"
+        },
+        {
+          "id": "rag-044",
+          "answerable": true,
+          "rank": 1,
+          "top_score": 0.6075,
+          "top_page": "reglement p.2"
+        },
+        {
+          "id": "rag-045",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.477,
+          "top_page": "formations-info p.1"
+        },
+        {
+          "id": "rag-046",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.5423,
+          "top_page": "frais-2026 p.1"
+        },
+        {
+          "id": "rag-047",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.4961,
+          "top_page": "candidature-2026 p.1"
+        },
+        {
+          "id": "rag-048",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.5479,
+          "top_page": "frais-2026 p.1"
+        },
+        {
+          "id": "rag-049",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.6166,
+          "top_page": "frais-2026 p.1"
+        },
+        {
+          "id": "rag-050",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.5185,
+          "top_page": "frais-2026 p.2"
+        },
+        {
+          "id": "rag-051",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.6497,
+          "top_page": "candidature-2026 p.2"
+        },
+        {
+          "id": "rag-052",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.5917,
+          "top_page": "formations-info p.2"
+        },
+        {
+          "id": "rag-053",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.4053,
+          "top_page": "reglement p.2"
+        },
+        {
+          "id": "rag-054",
+          "answerable": false,
+          "rank": null,
+          "top_score": 0.4102,
+          "top_page": "frais-2026 p.2"
+        }
+      ],
+      "passages": 29
+    }
+  },
+  "answers": null
+}
