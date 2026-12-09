@@ -270,7 +270,18 @@ Comme prévu dans l'architecture technique, les tâches de `document_sync_job` s
 4. Fin : `done` avec `passages_count`, ou `failed` avec la raison dans `last_error` (extraction impossible, Ollama indisponible, stockage indisponible...). Une tâche dépassée (version remplacée, document retiré) se termine `done` sans rien indexer : la tâche plus récente s'en charge.
 5. **Celery beat** renvoie chaque minute les tâches encore `pending` depuis plus de `SYNC_RESEND_AFTER_SECONDS` (60 s), par exemple après une panne de Redis.
 
-L'état est visible dans `GET /api/v1/admin/documents/{id}` (champ `sync_jobs`). La relance des tâches échouées est prévue dans SA-50.
+L'état est visible dans `GET /api/v1/admin/documents/{id}` (champ `sync_jobs`).
+
+### Erreurs et relances (SA-50)
+
+Une modification d'un document publié réindexe ses passages (les anciens sont remplacés) et un retrait les supprime (SA-48/49). Pour les erreurs, Celery beat parcourt `document_sync_job` chaque minute :
+
+- **Erreur temporaire** (Ollama ou stockage indisponible, worker arrêté, document modifié pendant l'indexation, erreur inattendue) : la tâche reste `failed` avec sa raison et reçoit `next_retry_at`. Elle repasse `pending` après 1, 5, 15 puis 60 min, jusqu'à `SYNC_MAX_ATTEMPTS` (5) exécutions.
+- **Erreur définitive** (PDF scanné sans texte, fichier ou document introuvable) : pas de relance automatique ; il faut corriger le document puis relancer.
+- **Tâche bloquée** : une tâche `running` depuis plus de `SYNC_RUNNING_TIMEOUT_SECONDS` (30 min) est considérée comme interrompue (« Traitement interrompu ») puis relancée comme une erreur temporaire.
+- **Relance manuelle** : `POST /api/v1/admin/documents/{id}/sync-jobs/{job_id}/retry` (droit d'écriture sur l'établissement) remet une tâche `failed` en `pending` et l'envoie au worker, même après la dernière relance automatique. 409 si la tâche n'est pas en échec, 404 si elle n'appartient pas au document.
+
+Pas de doublons : une relance réutilise la même ligne (`attempts` + 1), un statut ne change que depuis l'état attendu (deux clics = un seul envoi), le worker ne prend que les tâches `pending`, et l'indexation remplace tous les passages du document. Un worker déclaré interrompu ne peut pas écraser le résultat de la tentative suivante.
 
 ```bash
 make up            # API + worker + beat + Redis (docker compose --profile apps)

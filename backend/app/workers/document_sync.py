@@ -14,7 +14,23 @@ A job (``document_sync_job``, created by SA-48) is processed once:
 
 A job that is out of date (its version is no longer the current one, or the
 document is no longer published) is ``done`` without indexing anything: the
-newer job queued by SA-48 handles the document. Retrying failed jobs is SA-50.
+newer job queued by SA-48 handles the document.
+
+SA-50, errors and retries. Celery beat sweeps the table every minute:
+
+- a job ``running`` for longer than ``SYNC_RUNNING_TIMEOUT_SECONDS`` was
+  interrupted (worker stopped): it becomes ``failed``;
+- a job that failed for a temporary reason (Ollama or storage down, worker
+  stopped, document changed meanwhile, unknown error) gets ``next_retry_at``
+  (after 1, 5, 15 then 60 min); at that time it goes back to ``pending`` and is
+  sent again, until it has run ``SYNC_MAX_ATTEMPTS`` times. A permanent reason
+  (no text in the file, file or document missing) is not retried by itself;
+- a responsable can retry any failed job (``POST .../sync-jobs/{id}/retry``).
+
+No duplicates: a retry reuses the same row, a status only changes from the
+expected one (``UPDATE ... WHERE status = ...``), the worker only takes a
+``pending`` job, and indexing replaces all the passages of the document. A
+worker that was declared interrupted cannot overwrite the newer attempt.
 """
 
 from __future__ import annotations
@@ -24,7 +40,7 @@ import logging
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 import app.models  # noqa: F401  (all tables, so foreign keys resolve in the worker)
@@ -35,12 +51,15 @@ from app.services.document_passages import index_version, remove_document
 from app.services.text_extraction import extract_version
 from app.storage import FileStorage, StorageUnavailable
 from app.workers.celery_app import celery_app
-from app.workers.dispatch import PROCESS_TASK, send_sync_jobs
+from app.workers.dispatch import PROCESS_TASK, SWEEP_TASK, send_sync_jobs
 
 logger = logging.getLogger(__name__)
 
 MAX_ERROR_LENGTH = 1000
 RESEND_BATCH = 100
+# Wait before automatic retry n (after attempt n failed); the last one repeats.
+RETRY_DELAYS_SECONDS = (60, 5 * 60, 15 * 60, 60 * 60)
+INTERRUPTED_MESSAGE = "Traitement interrompu (worker arrêté ou trop long)."
 
 ProviderFactory = Callable[[], EmbeddingProvider]
 
@@ -51,6 +70,14 @@ class ExtractionFailed(Exception):
 
 class DocumentChanged(Exception):
     """The document changed while it was being indexed."""
+
+
+# Retrying gives the same result: the file or the document must change first.
+PERMANENT_ERRORS: tuple[type[BaseException], ...] = (
+    ExtractionFailed,
+    LookupError,
+    LLMBadResponseError,
+)
 
 
 def _now() -> datetime:
@@ -95,6 +122,7 @@ def _claim(db: Session, job_id: int) -> DocumentSyncJob | None:
     job.started_at = _now()
     job.finished_at = None
     job.last_error = None
+    job.next_retry_at = None
     db.commit()
     return job
 
@@ -135,13 +163,50 @@ def _run(
     return asyncio.run(_index(db, version.id, provider_factory))
 
 
-def _finish(db: Session, job_id: int, status: str, *, count: int | None = None, error: str | None = None) -> None:
-    job = db.get(DocumentSyncJob, job_id, populate_existing=True)
-    job.status = status
-    job.passages_count = count
-    job.last_error = error
-    job.finished_at = _now()
+def retry_at(attempts: int, *, now: datetime | None = None) -> datetime | None:
+    """When to retry a job that failed after ``attempts`` runs (None: no more)."""
+    from app.config import settings
+
+    if attempts >= settings.sync_max_attempts:
+        return None
+    delay = RETRY_DELAYS_SECONDS[min(attempts, len(RETRY_DELAYS_SECONDS)) - 1]
+    return (now or _now()) + timedelta(seconds=delay)
+
+
+def _finish(
+    db: Session,
+    job_id: int,
+    attempt: int,
+    status: str,
+    *,
+    count: int | None = None,
+    error: str | None = None,
+    next_retry_at: datetime | None = None,
+) -> bool:
+    """Write the result, only if the job is still this attempt (same commit as the passages)."""
+    result = db.execute(
+        update(DocumentSyncJob)
+        .where(
+            DocumentSyncJob.id == job_id,
+            DocumentSyncJob.status == "running",
+            DocumentSyncJob.attempts == attempt,
+        )
+        .values(
+            status=status,
+            passages_count=count,
+            last_error=error,
+            finished_at=_now(),
+            next_retry_at=next_retry_at,
+        )
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:
+        # Declared interrupted meanwhile: the newer attempt owns the job.
+        db.rollback()
+        logger.warning("document sync job %s: attempt %s was replaced, result dropped", job_id, attempt)
+        return False
     db.commit()
+    return True
 
 
 def process_sync_job(
@@ -155,24 +220,85 @@ def process_sync_job(
     job = _claim(db, job_id)
     if job is None:
         return "skipped"
+    attempt = job.attempts
     try:
         count = _run(db, job, provider_factory, storage)
-        _finish(db, job_id, "done", count=count)  # same commit as the passages
     except Exception as exc:
         db.rollback()
         logger.warning("document sync job %s failed: %s", job_id, type(exc).__name__, exc_info=True)
-        _finish(db, job_id, "failed", error=error_message(exc))
+        retry = None if isinstance(exc, PERMANENT_ERRORS) else retry_at(attempt)
+        if not _finish(db, job_id, attempt, "failed", error=error_message(exc), next_retry_at=retry):
+            return "skipped"
         return "failed"
+    if not _finish(db, job_id, attempt, "done", count=count):
+        return "skipped"
     return "done"
 
 
+# --- SA-50: Celery beat sweep ---------------------------------------------------------
+
+
+def recover_interrupted_jobs(db: Session, *, older_than_seconds: int) -> list[int]:
+    """Fail the jobs still ``running`` after ``older_than_seconds`` (worker stopped)."""
+    now = _now()
+    jobs = list(
+        db.scalars(
+            select(DocumentSyncJob)
+            .where(
+                DocumentSyncJob.status == "running",
+                DocumentSyncJob.started_at <= now - timedelta(seconds=older_than_seconds),
+            )
+            .order_by(DocumentSyncJob.id)
+            .limit(RESEND_BATCH)
+            .with_for_update(skip_locked=True)
+        )
+    )
+    for job in jobs:
+        job.status = "failed"
+        job.last_error = INTERRUPTED_MESSAGE
+        job.finished_at = now
+        job.next_retry_at = retry_at(job.attempts, now=now)
+    db.commit()
+    return [job.id for job in jobs]
+
+
+def retry_due_jobs(db: Session) -> list[int]:
+    """Put back to ``pending`` (and send) the failed jobs whose retry time has come."""
+    now = _now()
+    ids = list(
+        db.scalars(
+            update(DocumentSyncJob)
+            .where(
+                DocumentSyncJob.id.in_(
+                    select(DocumentSyncJob.id)
+                    .where(DocumentSyncJob.status == "failed", DocumentSyncJob.next_retry_at <= now)
+                    .order_by(DocumentSyncJob.id)
+                    .limit(RESEND_BATCH)
+                    .with_for_update(skip_locked=True)
+                ),
+                DocumentSyncJob.status == "failed",
+            )
+            .values(status="pending", next_retry_at=None)
+            .returning(DocumentSyncJob.id)
+            .execution_options(synchronize_session=False)
+        )
+    )
+    db.commit()
+    send_sync_jobs(sorted(ids))
+    return sorted(ids)
+
+
 def resend_pending_jobs(db: Session, *, older_than_seconds: int) -> list[int]:
-    """Send again the jobs still pending after ``older_than_seconds`` (lost messages)."""
+    """Send again the jobs still pending after ``older_than_seconds`` (lost messages).
+
+    Counted from the last change of the job, so a job just put back to pending
+    by a retry is not sent twice.
+    """
     limit = _now() - timedelta(seconds=older_than_seconds)
     ids = list(
         db.scalars(
             select(DocumentSyncJob.id)
-            .where(DocumentSyncJob.status == "pending", DocumentSyncJob.created_at <= limit)
+            .where(DocumentSyncJob.status == "pending", DocumentSyncJob.updated_at <= limit)
             .order_by(DocumentSyncJob.id)
             .limit(RESEND_BATCH)
         )
@@ -206,13 +332,19 @@ def process_sync_job_task(job_id: int) -> str:
     return result
 
 
-@celery_app.task(name="documents.resend_pending_sync_jobs")
-def resend_pending_sync_jobs_task() -> int:
+@celery_app.task(name=SWEEP_TASK)
+def sweep_sync_jobs_task() -> dict[str, int]:
+    """Every minute (beat): interrupted jobs, lost messages, retries that are due."""
     from app.config import settings
     from app.db import SessionLocal
 
     with SessionLocal() as db:
-        ids = resend_pending_jobs(db, older_than_seconds=settings.sync_resend_after_seconds)
-    if ids:
-        logger.info("resent %d pending document sync jobs", len(ids))
-    return len(ids)
+        interrupted = recover_interrupted_jobs(
+            db, older_than_seconds=settings.sync_running_timeout_seconds
+        )
+        resent = resend_pending_jobs(db, older_than_seconds=settings.sync_resend_after_seconds)
+        retried = retry_due_jobs(db)
+    counts = {"interrupted": len(interrupted), "resent": len(resent), "retried": len(retried)}
+    if any(counts.values()):
+        logger.info("document sync sweep: %s", counts)
+    return counts
