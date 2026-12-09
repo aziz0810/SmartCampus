@@ -1,0 +1,128 @@
+{
+  "meta": {
+    "name": "SmartCampus RAG evaluation corpus",
+    "version": 1,
+    "academic_year": "2026-2027",
+    "language": "fr",
+    "notice": "Documents de test FICTIFS pour évaluer la recherche RAG. Ce ne sont pas des documents officiels de l'IIT ou de l'ISB. Les montants reprennent les valeurs fictives de backend/seed/demo_catalog.json."
+  },
+  "documents": [
+    {
+      "key": "frais-2026",
+      "title": "Guide des frais de scolarité 2026-2027",
+      "category": "frais",
+      "pages": [
+        {
+          "page": 1,
+          "heading": "Frais de scolarité par formation",
+          "text": "Frais de scolarité par formation\n\nLes frais de scolarité annuels pour l'année universitaire 2026-2027 sont fixés comme suit.\n\nCycle préparatoire intégré : 2 400 DT par an.\nLicence Génie Logiciel : 2 700 DT par an.\nLicence Big Data et Intelligence Artificielle : 2 800 DT par an.\nCycle ingénieur en génie civil : 3 100 DT par an.\nCycle ingénieur en génie informatique : 3 200 DT par an.\n\nCes montants couvrent les enseignements, l'accès aux laboratoires et à la bibliothèque. Ils ne comprennent pas les frais de dossier."
+        },
+        {
+          "page": 2,
+          "heading": "Frais de dossier et modalités de paiement",
+          "text": "Frais de dossier et modalités de paiement\n\nDes frais de dossier de 150 DT sont payés au moment du dépôt de la candidature. Ils ne sont pas remboursables.\n\nLes frais de scolarité peuvent être réglés en trois tranches : 40 % à l'inscription, 30 % avant le 15 décembre et 30 % avant le 15 mars.\n\nUne réduction de 10 % est accordée en cas de paiement de la totalité des frais avant le 30 septembre. Une réduction de 5 % est accordée à partir du deuxième enfant d'une même famille inscrit dans l'établissement. Les deux réductions ne sont pas cumulables."
+        },
+        {
+          "page": 3,
+          "heading": "Abandon et remboursement",
+          "text": "Abandon et remboursement\n\nEn cas d'abandon des études signalé par écrit avant le 31 octobre, 80 % des frais de scolarité déjà payés sont remboursés, hors frais de dossier.\n\nAprès le 31 octobre, aucun remboursement n'est effectué. Les tranches restantes ne sont plus dues après un abandon déclaré."
+        }
+      ]
+    },
+    {
+      "key": "admission-2026",
+      "title": "Conditions d'admission 2026-2027",
+      "category": "admission",
+      "pages": [
+        {
+          "page": 1,
+          "heading": "Admission en première année de licence",
+          "text": "Admission en première année de licence\n\nLes licences sont ouvertes aux titulaires d'un baccalauréat section mathématiques, sciences expérimentales, sciences techniques ou sciences de l'informatique.\n\nL'admission se fait sur étude de dossier. La moyenne générale au baccalauréat doit être au moins égale à 10 sur 20.\n\nPour la Licence Big Data et Intelligence Artificielle, seuls les baccalauréats mathématiques et sciences de l'informatique sont acceptés."
+        },
+        {
+          "page": 2,
+          "heading": "Admission en cycle ingénieur",
+          "text": "Admission en cycle ingénieur\n\nL'admission en première année du cycle ingénieur est ouverte aux étudiants ayant validé deux années de cycle préparatoire avec une moyenne d'au moins 11 sur 20, ainsi qu'aux titulaires d'une licence avec une moyenne d'au moins 12 sur 20.\n\nLes candidats retenus après l'étude du dossier passent un entretien individuel. La décision finale est prise par le jury d'admission.\n\nPour le cycle ingénieur en génie civil, seules les licences en génie civil ou en génie des matériaux sont acceptées."
+        },
+        {
+          "page": 3,
+          "heading": "Admission en cours de cursus par équivalence",
+          "text": "Admission en cours de cursus par équivalence\n\nUn étudiant venant d'un autre établissement peut demander une admission en deuxième ou troisième année. Il dépose une demande d'équivalence avec ses relevés de notes et le programme détaillé des matières suivies.\n\nLa commission pédagogique compare les matières et décide des crédits reconnus. Sa décision est communiquée dans un délai de trois semaines."
+        }
+      ]
+    },
+    {
+      "key": "candidature-2026",
+      "title": "Dossier de candidature et calendrier 2026-2027",
+      "category": "calendrier",
+      "pages": [
+        {
+          "page": 1,
+          "heading": "Pièces du dossier de candidature",
+          "text": "Pièces du dossier de candidature\n\nLe dossier de candidature comprend : une copie de la carte d'identité nationale ou du passeport, le relevé de notes et le diplôme du baccalauréat, deux photos d'identité et le reçu de paiement des frais de dossier.\n\nLes candidats au cycle ingénieur ajoutent les relevés de notes de toutes leurs années d'études supérieures.\n\nLe dossier est déposé en ligne sur la plateforme de candidature. Aucun dossier papier n'est accepté."
+        },
+        {
+          "page": 2,
+          "heading": "Calendrier de l'année universitaire",
+          "text": "Calendrier de l'année universitaire\n\nLes candidatures en ligne sont ouvertes du 1er juin au 15 septembre 2026.\n\nLes entretiens du cycle ingénieur ont lieu du 1er au 10 juillet 2026. Les résultats sont publiés au plus tard dix jours après l'entretien.\n\nLa rentrée universitaire aura lieu le 14 septembre 2026. Les examens du premier semestre commencent le 4 janvier 2027."
+        }
+      ]
+    },
+    {
+      "key": "formations-info",
+      "title": "Formations du département informatique",
+      "category": "programme",
+      "pages": [
+        {
+          "page": 1,
+          "heading": "Licence Génie Logiciel",
+          "text": "Licence Génie Logiciel\n\nLa Licence Génie Logiciel dure trois ans, soit six semestres. Elle prépare à concevoir, développer, tester et déployer des applications.\n\nPrincipaux modules : algorithmique et programmation, bases de données, développement web et mobile, génie logiciel et gestion de projet agile.\n\nUn stage de fin d'études de quatre mois en entreprise est réalisé au sixième semestre."
+        },
+        {
+          "page": 2,
+          "heading": "Licence Big Data et Intelligence Artificielle",
+          "text": "Licence Big Data et Intelligence Artificielle\n\nLa Licence Big Data et Intelligence Artificielle dure trois ans. Elle forme des spécialistes de la collecte, de l'analyse et de la valorisation des données.\n\nPrincipaux modules : statistiques, programmation Python, apprentissage automatique, bases de données NoSQL et traitement distribué avec Spark.\n\nLa formation se termine par un projet de fin d'études réalisé en entreprise ou en laboratoire."
+        },
+        {
+          "page": 3,
+          "heading": "Cycle ingénieur en génie informatique",
+          "text": "Cycle ingénieur en génie informatique\n\nLe cycle ingénieur en génie informatique dure trois ans après le cycle préparatoire ou la licence.\n\nEn troisième année, l'étudiant choisit une option : génie logiciel, science des données ou cybersécurité.\n\nUn stage ingénieur de deux mois est obligatoire à la fin de la deuxième année. Le projet de fin d'études dure six mois."
+        }
+      ]
+    },
+    {
+      "key": "prerequis",
+      "title": "Prérequis par formation",
+      "category": "programme",
+      "pages": [
+        {
+          "page": 1,
+          "heading": "Prérequis des licences",
+          "text": "Prérequis des licences\n\nLa Licence Génie Logiciel ne demande aucune connaissance préalable en programmation. Un bon niveau en mathématiques est recommandé et un niveau d'anglais B1 est conseillé.\n\nLa Licence Big Data et Intelligence Artificielle demande des bases en statistiques et en probabilités."
+        },
+        {
+          "page": 2,
+          "heading": "Prérequis du cycle ingénieur en génie informatique",
+          "text": "Prérequis du cycle ingénieur en génie informatique\n\nLes candidats doivent maîtriser l'algorithmique et un langage de programmation, le C ou le Python. Ils doivent aussi avoir suivi des cours d'analyse, d'algèbre linéaire et de probabilités.\n\nUne mise à niveau de deux semaines est proposée en septembre aux titulaires d'une licence qui n'ont pas suivi ces cours."
+        }
+      ]
+    },
+    {
+      "key": "reglement",
+      "title": "Règlement des études",
+      "category": "reglement",
+      "pages": [
+        {
+          "page": 1,
+          "heading": "Assiduité",
+          "text": "Assiduité\n\nLa présence aux travaux dirigés et aux travaux pratiques est obligatoire. Un étudiant dont les absences non justifiées dépassent 20 % des séances d'une matière n'est pas autorisé à passer l'examen de cette matière.\n\nLes absences doivent être justifiées dans un délai de 48 heures."
+        },
+        {
+          "page": 2,
+          "heading": "Examens, rattrapage et redoublement",
+          "text": "Examens, rattrapage et redoublement\n\nUne année est validée lorsque la moyenne générale est au moins égale à 10 sur 20. Une session de rattrapage est organisée en juin pour les matières non validées.\n\nUn étudiant dont la moyenne reste inférieure à 10 sur 20 après le rattrapage redouble l'année. Le nombre de redoublements est limité à deux sur toute la durée de la formation."
+        }
+      ]
+    }
+  ]
+}
