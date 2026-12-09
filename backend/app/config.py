@@ -70,8 +70,15 @@ class Settings(BaseSettings):
     s3_bucket: str = Field(default="smartcampus-documents", min_length=3, max_length=63)
     s3_region: str = Field(default="us-east-1", min_length=1)
     document_max_upload_mb: int = Field(default=20, gt=0, le=200)
+    # SA-49: Celery task queue (Redis) for document indexing. Empty = jobs are
+    # only recorded in document_sync_job and nothing is sent (tests, CI).
+    celery_broker_url: str | None = None
+    # Jobs still pending after this delay are sent again by Celery beat.
+    sync_resend_after_seconds: int = Field(default=60, ge=10, le=3600)
 
-    @field_validator("s3_access_key", "s3_secret_key", "s3_public_endpoint_url", mode="before")
+    @field_validator(
+        "s3_access_key", "s3_secret_key", "s3_public_endpoint_url", "celery_broker_url", mode="before"
+    )
     @classmethod
     def empty_storage_values_are_unset(cls, value: object) -> object:
         if isinstance(value, str) and not value.strip():
