@@ -5,7 +5,7 @@ question whose tags best match the candidate's profile (favourite subjects,
 interests, career goal) is chosen, preferring questions written for the
 formation type; the plan stores the matched tags. Adaptivity: a short answer
 to a question that has a follow-up triggers that follow-up once before
-moving on. Scoring and the report belong to SA-80.
+moving on. Scoring and the report (SA-80) are in ``app.services.interview_report``.
 """
 
 from __future__ import annotations
@@ -30,6 +30,7 @@ from app.models.interview import (
 )
 from app.schemas.interviews import (
     CriterionIn,
+    InterviewReportOut,
     CriterionOut,
     CurrentPrompt,
     PlanEntry,
@@ -39,6 +40,7 @@ from app.schemas.interviews import (
     SessionOut,
     TranscriptEntry,
 )
+from app.services.interview_report import build_report
 from app.services.request_common import (
     READ_PERMISSIONS,
     RequestConflict,
@@ -331,3 +333,12 @@ def abandon(db: Session, candidate: AppUser, session_id: int) -> SessionOut:
     db.refresh(session)
     return _session_out(db, session)
 
+
+
+def report(db: Session, user: AppUser, session_id: int) -> InterviewReportOut:
+    """SA-80: the evaluation report, once the interview is finished or abandoned."""
+    session, formation = _load_session(db, session_id)
+    ensure_can_read(db, user, candidate_id=session.candidate_id, institution_id=formation.institution_id)
+    if session.status == "EN_COURS":
+        raise RequestConflict("Le rapport est disponible une fois l'entretien terminé.")
+    return InterviewReportOut.model_validate(build_report(db, session))

@@ -340,8 +340,31 @@ via `POST /api/v1/interview-sessions/{id}/answers` (ou abandonne via `/abandon`)
 Une question par catégorie est choisie selon son profil (mots-clés en commun,
 tracés dans `plan`) ; une réponse de moins de 15 mots déclenche une fois la
 question de relance. Le responsable de l’établissement lit les entretiens via
-`GET /api/v1/preregistrations/{id}/interview-sessions`. La notation et le
-rapport relèvent de SA-80.
+`GET /api/v1/preregistrations/{id}/interview-sessions`.
+
+**Rapport d’évaluation (SA-80).** Une fois l’entretien terminé ou abandonné,
+`GET /api/v1/interview-sessions/{id}/report` (le candidat ou un responsable de
+l’établissement ; 409 tant que l’entretien est en cours) compare chaque réponse
+(réponse + relance) aux critères de la question :
+
+- un indicateur est trouvé s’il figure dans la réponse (accents, majuscules et
+  pluriel ignorés ; la moitié des mots suffit pour un indicateur de plusieurs
+  mots ; un nombre comme « 16 h » doit être exact) ;
+- un critère vaut 0 à 4 selon la part de ses indicateurs trouvés, une question
+  la moyenne pondérée de ses critères ;
+- le niveau (`solide` ≥ 75/100, `satisfaisant` ≥ 50, `fragile` ≥ 25,
+  `insuffisant`) est calculé sur les réponses évaluées ; avec moins de deux
+  réponses évaluées il est `non évaluable` ;
+- points forts : critères à 3/4 ou plus ; difficultés : critères à 1/4 ou moins,
+  avec les éléments non abordés ;
+- **réponses à vérifier** : sans réponse, trop courte (moins de 8 mots),
+  reprise de la question, texte répétitif, réponse en arabe ou en arabizi, ou
+  question sans indicateur. Elles ne comptent pas dans le niveau et sont
+  signalées au responsable.
+
+Le calcul est déterministe et explicable (indicateurs trouvés et manquants par
+critère). Le rapport est indicatif : il ne modifie pas la préinscription et ne
+remplace pas l’avis du responsable d’entretien.
 
 **Agent (SA-76).** L’agent dispose d’outils candidats : voir ses dossiers,
 lister les créneaux, lancer une pré-analyse d’équivalence, et — après
