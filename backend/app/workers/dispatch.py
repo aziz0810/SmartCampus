@@ -10,6 +10,8 @@ from app.config import settings
 logger = logging.getLogger(__name__)
 
 PROCESS_TASK = "documents.process_sync_job"
+# SA-50: beat sweep (interrupted jobs, lost messages, automatic retries).
+SWEEP_TASK = "documents.sweep_sync_jobs"
 
 
 def send_sync_jobs(job_ids: Iterable[int]) -> int:

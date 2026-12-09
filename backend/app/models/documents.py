@@ -229,6 +229,10 @@ class DocumentSyncJob(TimestampMixin, Base):
 
     One job per event: a retry reuses the same row (``attempts`` + 1) instead
     of creating a new one, so retries cannot create duplicates.
+
+    SA-50: a job that failed for a temporary reason (Ollama or storage down,
+    worker stopped) gets ``next_retry_at``; Celery beat puts it back to
+    ``pending`` at that time, until ``SYNC_MAX_ATTEMPTS`` is reached.
     """
 
     __tablename__ = "document_sync_job"
@@ -241,6 +245,9 @@ class DocumentSyncJob(TimestampMixin, Base):
         ),
         CheckConstraint(
             "status <> 'done' OR finished_at IS NOT NULL", name="done_has_finish_date"
+        ),
+        CheckConstraint(
+            "next_retry_at IS NULL OR status = 'failed'", name="retry_only_when_failed"
         ),
         Index("ix_document_sync_job_status_created", "status", "created_at"),
     )
@@ -262,3 +269,5 @@ class DocumentSyncJob(TimestampMixin, Base):
     passages_count: Mapped[int | None]
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # SA-50: when beat retries a failed job by itself (None: no automatic retry).
+    next_retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

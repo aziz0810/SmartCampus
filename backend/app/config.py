@@ -75,6 +75,12 @@ class Settings(BaseSettings):
     celery_broker_url: str | None = None
     # Jobs still pending after this delay are sent again by Celery beat.
     sync_resend_after_seconds: int = Field(default=60, ge=10, le=3600)
+    # SA-50: a job failed for a temporary reason is retried automatically
+    # (after 1, 5, 15 then 60 min) until it has run this many times.
+    sync_max_attempts: int = Field(default=5, ge=1, le=20)
+    # A job still running after this delay is considered interrupted (worker
+    # stopped) and is retried.
+    sync_running_timeout_seconds: int = Field(default=1800, ge=60, le=86400)
 
     @field_validator(
         "s3_access_key", "s3_secret_key", "s3_public_endpoint_url", "celery_broker_url", mode="before"

@@ -37,6 +37,7 @@ from app.services.documents import (
     DocumentInvalid,
     DocumentNotFound,
     NewDocument,
+    SyncJobNotFound,
 )
 from app.storage import FileStorage, StorageUnavailable, get_storage
 
@@ -55,6 +56,7 @@ def get_file_storage() -> FileStorage:
 
 Storage = Annotated[FileStorage, Depends(get_file_storage)]
 _ERRORS = (
+    SyncJobNotFound,
     DocumentNotFound,
     DocumentForbidden,
     DocumentConflict,
@@ -66,6 +68,8 @@ _ERRORS = (
 
 
 def _raise(error: Exception) -> NoReturn:
+    if isinstance(error, SyncJobNotFound):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Traitement introuvable.") from error
     if isinstance(error, (DocumentNotFound, LookupError)):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Document introuvable.") from error
     if isinstance(error, DocumentForbidden):
@@ -198,6 +202,15 @@ def withdraw_document(document_id: int, user: ResponsibleUser, db: DbSession):
     """Retirer un document. Rien n'est effacé ; le retrait est définitif."""
     try:
         return _detail(db, documents.withdraw(db, user, document_id))
+    except _ERRORS as exc:
+        _raise(exc)
+
+
+@router.post("/{document_id}/sync-jobs/{job_id}/retry", response_model=DocumentDetail)
+def retry_sync_job(document_id: int, job_id: int, user: ResponsibleUser, db: DbSession):
+    """Relancer un traitement d'indexation en échec (SA-50)."""
+    try:
+        return _detail(db, documents.retry_sync_job(db, user, document_id, job_id))
     except _ERRORS as exc:
         _raise(exc)
 

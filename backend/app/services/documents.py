@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from typing import Any, BinaryIO
 
 from sqlalchemy import Select, func, select
+from sqlalchemy import update as sql_update  # update() below edits a document
 from sqlalchemy.orm import Session
 
 from app.auth.roles import effective_staff_permissions, is_responsible_role
@@ -27,7 +28,7 @@ from app.models.catalog import Formation, Institution
 from app.models.documents import Document, DocumentEvent, DocumentSyncJob, DocumentVersion
 from app.models.identity import AppUser
 from app.schemas.documents import DocumentUpdate
-from app.services.document_changes import record_change
+from app.services.document_changes import record_change, send_after_commit
 from app.services.document_files import StoredFile, store_document_file
 from app.storage import FileStorage, StoredObjectNotFound
 
@@ -49,6 +50,10 @@ class DocumentConflict(Exception):
     def __init__(self, message: str):
         super().__init__(message)
         self.message = message
+
+
+class SyncJobNotFound(Exception):
+    pass
 
 
 class DocumentInvalid(Exception):
@@ -163,6 +168,40 @@ def sync_jobs(db: Session, document_id: int) -> list[DocumentSyncJob]:
             .order_by(DocumentSyncJob.id)
         )
     )
+
+
+def retry_sync_job(db: Session, user: AppUser, document_id: int, job_id: int) -> Document:
+    """SA-50: put a failed job back to ``pending`` and send it to the worker.
+
+    Any failed job can be retried, even after the automatic retries ran out.
+    The status only changes from ``failed``: two clicks send it once.
+    """
+    document = _load(db, user, document_id, write=True)
+    retried = db.scalar(
+        sql_update(DocumentSyncJob)
+        .where(
+            DocumentSyncJob.id == job_id,
+            DocumentSyncJob.document_id == document_id,
+            DocumentSyncJob.status == "failed",
+        )
+        .values(status="pending", next_retry_at=None)
+        .returning(DocumentSyncJob.id)
+        .execution_options(synchronize_session=False)
+    )
+    if retried is None:
+        exists = db.scalar(
+            select(DocumentSyncJob.id).where(
+                DocumentSyncJob.id == job_id, DocumentSyncJob.document_id == document_id
+            )
+        )
+        db.rollback()
+        if exists is None:
+            raise SyncJobNotFound()
+        raise DocumentConflict("Seul un traitement en échec peut être relancé.")
+    send_after_commit(db, job_id)
+    db.commit()
+    db.refresh(document)
+    return document
 
 
 def get(db: Session, user: AppUser, document_id: int) -> Document:

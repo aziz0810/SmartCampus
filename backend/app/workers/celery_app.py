@@ -6,8 +6,9 @@ Run from ``backend/`` (Linux/Docker; on Windows add ``--pool=solo``)::
     celery -A app.workers.celery_app beat --loglevel=info
 
 The jobs themselves live in PostgreSQL (``document_sync_job``): a Celery
-message only carries a job id, so a lost message never loses work. Beat sends
-the jobs still pending again every minute.
+message only carries a job id, so a lost message never loses work. Every
+minute beat sweeps the table: jobs still pending are sent again, interrupted
+jobs are failed, and failed jobs whose retry time has come are retried (SA-50).
 """
 
 from __future__ import annotations
@@ -37,8 +38,8 @@ celery_app.conf.update(
     broker_connection_timeout=2,
     broker_transport_options={"socket_connect_timeout": 2, "socket_timeout": 5},
     beat_schedule={
-        "resend-pending-document-sync-jobs": {
-            "task": "documents.resend_pending_sync_jobs",
+        "sweep-document-sync-jobs": {
+            "task": "documents.sweep_sync_jobs",
             "schedule": 60.0,
         },
     },

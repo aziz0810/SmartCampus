@@ -106,8 +106,13 @@ def record_change(
         )
         db.add(job)
         db.flush()
-        db.info.setdefault(_NEW_JOBS, []).append(job.id)
+        send_after_commit(db, job.id)
     return event
+
+
+def send_after_commit(db: Session, job_id: int) -> None:
+    """Send the job to the worker once the current transaction is committed."""
+    db.info.setdefault(_NEW_JOBS, []).append(job_id)
 
 
 # --- SA-49: send the new jobs to the worker after the commit -------------------------

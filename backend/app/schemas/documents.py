@@ -55,6 +55,7 @@ class SyncJobOut(BaseModel):
     created_at: datetime
     started_at: datetime | None
     finished_at: datetime | None
+    next_retry_at: datetime | None  # SA-50: automatic retry planned at
 
 
 class DocumentOut(BaseModel):
