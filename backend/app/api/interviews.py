@@ -1,4 +1,4 @@
-"""Question bank (SA-78) and interactive interview (SA-79) under /api/v1."""
+"""Question bank (SA-78), interactive interview (SA-79) and its report (SA-80) under /api/v1."""
 
 from __future__ import annotations
 
@@ -10,7 +10,14 @@ from sqlalchemy.orm import Session
 from app.auth.dependencies import CandidateUser, CurrentUser, ResponsibleUser
 from app.db import get_db
 from app.models.interview import FORMATION_KINDS, QUESTION_CATEGORIES
-from app.schemas.interviews import AnswerIn, QuestionCreate, QuestionOut, QuestionUpdate, SessionOut
+from app.schemas.interviews import (
+    AnswerIn,
+    InterviewReportOut,
+    QuestionCreate,
+    QuestionOut,
+    QuestionUpdate,
+    SessionOut,
+)
 from app.services import interviews as service
 from app.services.request_common import RequestConflict, RequestForbidden, RequestInvalid, RequestNotFound
 
@@ -100,5 +107,14 @@ def answer_interview(session_id: int, payload: AnswerIn, user: CandidateUser, db
 def abandon_interview(session_id: int, user: CandidateUser, db: DbSession):
     try:
         return service.abandon(db, user, session_id)
+    except _ERRORS as exc:
+        _raise(exc)
+
+
+@router.get("/interview-sessions/{session_id}/report", response_model=InterviewReportOut)
+def interview_report(session_id: int, user: CurrentUser, db: DbSession):
+    """Rapport d'évaluation (SA-80) : niveau, points forts, difficultés et réponses à vérifier."""
+    try:
+        return service.report(db, user, session_id)
     except _ERRORS as exc:
         _raise(exc)

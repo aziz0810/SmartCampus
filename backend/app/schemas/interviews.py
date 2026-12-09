@@ -1,4 +1,5 @@
-"""API contracts for the question bank (SA-78) and the interactive interview (SA-79)."""
+"""API contracts for the question bank (SA-78), the interactive interview (SA-79)
+and its evaluation report (SA-80)."""
 
 from __future__ import annotations
 
@@ -141,3 +142,45 @@ class SessionOut(BaseModel):
     current: CurrentPrompt | None
     plan: list[PlanEntry]
     transcript: list[TranscriptEntry]
+
+
+# --- SA-80: evaluation report ------------------------------------------------------
+
+
+class CriterionResultOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    label: str
+    weight: float
+    score: float | None  # 0..4, None when the answer is not evaluated
+    found: list[str]
+    missing: list[str]
+
+
+class QuestionResultOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    question_id: int
+    category: str
+    prompt: str
+    answer: str
+    score: float | None  # 0..4
+    reliable: bool
+    reason: str | None  # why the answer must be checked by a responsable
+    criteria: list[CriterionResultOut]
+
+
+class InterviewReportOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    session_id: int
+    status: str
+    level: str  # solide | satisfaisant | fragile | insuffisant | non évaluable
+    score: int | None  # 0..100
+    evaluated: int
+    to_check: int
+    strengths: list[str]
+    difficulties: list[str]
+    summary: str
+    questions: list[QuestionResultOut]
+    notice: str
