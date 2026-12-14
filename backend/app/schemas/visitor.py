@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -36,6 +36,7 @@ class VisitorMessageResponse(BaseModel):
     id: int
     role: Literal["user", "assistant"]
     content: str
+    sources: list[dict[str, Any]] | None = None
     created_at: datetime
 
 

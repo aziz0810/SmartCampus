@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable, Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -60,7 +61,7 @@ class AgentActorContext:
         )
 
 
-ToolHandler = Callable[[Session, AgentActorContext, BaseModel], dict[str, Any]]
+ToolHandler = Callable[..., dict[str, Any] | Awaitable[dict[str, Any]]]
 SummaryBuilder = Callable[[BaseModel], str]
 
 
@@ -76,6 +77,7 @@ class AgentToolSpec:
     required_permissions: frozenset[str] = field(default_factory=frozenset)
     mutating: bool = False
     grounding_source: bool = False
+    context_aware: bool = False
     summary_builder: SummaryBuilder | None = None
 
     def is_allowed_for(self, actor: AgentActorContext) -> bool:

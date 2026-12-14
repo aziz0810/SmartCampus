@@ -10,10 +10,24 @@ export interface VisitorSession {
   messages_remaining: number;
 }
 
+export interface AgentSource {
+  type?: string;
+  id?: number;
+  name?: string;
+  title?: string;
+  citation?: number;
+  page?: number | null;
+  section?: string | null;
+  institution?: string | null;
+  excerpt?: string;
+  is_demo?: boolean;
+}
+
 export interface VisitorMessage {
   id: number;
   role: "user" | "assistant";
   content: string;
+  sources?: AgentSource[] | null;
   created_at: string;
 }
 
@@ -130,13 +144,7 @@ export interface VisitorAgentChatReply {
   intent: string;
   detected_language: string;
   grounded: boolean;
-  sources: Array<{
-    type?: string;
-    id?: number;
-    name?: string;
-    institution?: string;
-    is_demo?: boolean;
-  }>;
+  sources: AgentSource[];
   tool_calls: Array<{
     tool_name: string;
     status: string;

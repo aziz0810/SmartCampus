@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import inspect
 import json
 import time
 import uuid
 from collections import deque
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from threading import Lock
@@ -117,11 +119,13 @@ class AgentSecurityGuard:
         self.registry = registry
         self.limiter = limiter or tool_rate_limiter
 
-    def execute_batch(
+    async def execute_batch(
         self,
         db: Session,
         actor: AgentActorContext,
         planned_calls: list[tuple[str, dict[str, Any]]],
+        *,
+        runtime_context: Mapping[str, Any] | None = None,
     ) -> list[ToolExecutionResult]:
         results: list[ToolExecutionResult] = []
         seen_in_turn: set[str] = set()
@@ -225,7 +229,13 @@ class AgentSecurityGuard:
                 continue
 
             # 6. Execute read-only tool
-            output = spec.handler(db, actor, parsed_args)
+            output = (
+                spec.handler(db, actor, parsed_args, runtime_context or {})
+                if spec.context_aware
+                else spec.handler(db, actor, parsed_args)
+            )
+            if inspect.isawaitable(output):
+                output = await output
             results.append(
                 ToolExecutionResult(
                     tool_name=tool_name,

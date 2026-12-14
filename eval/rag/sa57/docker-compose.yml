@@ -1,0 +1,21 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: smartcampus-rag-eval-db
+    restart: "no"
+    environment:
+      POSTGRES_USER: ${POSTGRES_SUPERUSER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?Set POSTGRES_SUPERUSER_PASSWORD in the root .env}
+      POSTGRES_DB: postgres
+      APP_DB_USER: ${APP_DB_USER:-smartcampus_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in the root .env}
+      RAG_EVAL_DB_NAME: ${RAG_EVAL_DB_NAME:-smartcampus_rag_eval}
+    ports:
+      - "127.0.0.1:${RAG_EVAL_DB_PORT:-5434}:5432"
+    volumes:
+      - ./init-eval-db.sh:/docker-entrypoint-initdb.d/10-init-eval-db.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_SUPERUSER:-postgres} -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 12

@@ -1,4 +1,5 @@
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -173,3 +174,53 @@ def test_page_cap_counts_failed_http_attempts(tmp_path):
         fetcher.close()
 
     assert len(requests) == 1
+
+
+def test_fetch_pdf_bytes_checks_robots_and_does_not_cache_raw_pdf(tmp_path):
+    pdf_bytes = b"%PDF-1.4\nsynthetic test bytes"
+    requests = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nAllow: /\n", request=request)
+        return httpx.Response(200, headers={"content-type": "application/pdf"}, content=pdf_bytes, request=request)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    fetcher = PoliteFetcher(
+        ScraperSettings(scraper_contact_email="team@example.org"),
+        cache_dir=tmp_path,
+        client=client,
+        min_interval=0,
+    )
+    try:
+        result = fetcher.fetch_pdf_bytes(SimpleNamespace(url="https://iit.tn/public/guide.pdf"))
+    finally:
+        fetcher.close()
+
+    assert result == pdf_bytes
+    assert [request.url.path for request in requests] == ["/robots.txt", "/public/guide.pdf"]
+    assert not list(tmp_path.iterdir())
+
+
+def test_fetch_pdf_bytes_refuses_robots_disallow(tmp_path):
+    requests = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, text="User-agent: *\nDisallow: /private/\n", request=request)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    fetcher = PoliteFetcher(
+        ScraperSettings(scraper_contact_email="team@example.org"),
+        cache_dir=tmp_path,
+        client=client,
+        min_interval=0,
+    )
+    try:
+        with pytest.raises(PermissionError, match="robots.txt disallows"):
+            fetcher.fetch_pdf_bytes(SimpleNamespace(url="https://iit.tn/private/guide.pdf"))
+    finally:
+        fetcher.close()
+
+    assert [request.url.path for request in requests] == ["/robots.txt"]

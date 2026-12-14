@@ -1,3 +1,5 @@
+import type { AgentSource } from "./api";
+
 const apiBaseUrl =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
@@ -33,6 +35,7 @@ export interface ConversationMessageOut {
   content: string;
   detected_language: string | null;
   intent: string | null;
+  sources: AgentSource[] | null;
   created_at: string;
 }
 
@@ -429,13 +432,7 @@ export interface AgentChatResponse {
   intent: string;
   detected_language: string;
   grounded: boolean;
-  sources: Array<{
-    type?: string;
-    id?: number;
-    name?: string;
-    institution?: string;
-    is_demo?: boolean;
-  }>;
+  sources: AgentSource[];
   tool_calls: Array<{
     tool_name: string;
     status: string;

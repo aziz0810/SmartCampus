@@ -4,6 +4,8 @@ import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 
 import {
+  AgentSource,
+  ApiError,
   agentChatInVisitorSession,
   createVisitorSession,
   deleteVisitorSession,
@@ -46,6 +48,44 @@ function readPendingVisitorSession(): VisitorSession | null {
   }
 }
 
+function AssistantSources({ sources }: { sources: AgentSource[] | null | undefined }) {
+  const safeSources = sources ?? [];
+  return (
+    <details className="assistant-sources">
+      <summary>Sources ({safeSources.length})</summary>
+      {safeSources.length === 0 ? (
+        <p>Aucune source officielle citée.</p>
+      ) : (
+        <ul>
+          {safeSources.map((source, index) => (
+            <li key={`${source.type ?? "source"}-${source.id ?? index}-${index}`}>
+              <strong>
+                {source.citation ? `[${source.citation}] ` : ""}
+                {source.title ?? source.name ?? "Source officielle"}
+              </strong>
+              {(source.page !== undefined && source.page !== null) || source.section ? (
+                <span>
+                  {source.page != null ? ` · p. ${source.page}` : ""}
+                  {source.section ? ` · ${source.section}` : ""}
+                </span>
+              ) : null}
+              {source.institution && <span> · {source.institution}</span>}
+              {source.excerpt && <p>{source.excerpt}</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </details>
+  );
+}
+
+function isRetryableServiceError(cause: unknown): boolean {
+  return (
+    (cause instanceof ApiError || cause instanceof AuthApiError) &&
+    [503, 504].includes(cause.status)
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Guest Visitor Chat (Free access without account)
 // ---------------------------------------------------------------------------
@@ -60,6 +100,7 @@ function VisitorChatPanel({
   const [content, setContent] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [retryAvailable, setRetryAvailable] = useState(false);
   const [remaining, setRemaining] = useState<number | null>(null);
 
   function resetSession(message: string) {
@@ -68,6 +109,7 @@ function VisitorChatPanel({
     setMessages([]);
     setRemaining(null);
     setError(message);
+    setRetryAvailable(false);
   }
 
   function handleError(cause: unknown, fallback: string) {
@@ -105,16 +147,16 @@ function VisitorChatPanel({
     }
   }
 
-  async function sendMessage(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!session || !content.trim()) return;
+  async function sendVisitorText(text: string) {
+    if (!session || !text.trim()) return;
     setBusy(true);
     setError("");
+    setRetryAvailable(false);
     try {
       const reply = await agentChatInVisitorSession(
         session.session_id,
         session.access_token,
-        content.trim(),
+        text,
       );
       const refreshedMessages = await getVisitorMessages(
         session.session_id,
@@ -129,7 +171,12 @@ function VisitorChatPanel({
       }
       setContent("");
     } catch (cause) {
-      handleError(cause, "Échec d’envoi.");
+      if (isRetryableServiceError(cause)) {
+        setError("Le service est temporairement indisponible. Réessayez dans un instant.");
+        setRetryAvailable(true);
+      } else {
+        handleError(cause, "Échec d’envoi.");
+      }
       if (!isSessionGone(cause)) {
         getVisitorMessages(session.session_id, session.access_token)
           .then(setMessages)
@@ -138,6 +185,11 @@ function VisitorChatPanel({
     } finally {
       setBusy(false);
     }
+  }
+
+  async function sendMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await sendVisitorText(content.trim());
   }
 
   async function endSession() {
@@ -221,7 +273,7 @@ function VisitorChatPanel({
             </div>
           </div>
 
-          <div className="message-list" aria-live="polite">
+          <div className="message-list" aria-live="polite" aria-busy={busy}>
             {messages.length === 0 ? (
               <p>Aucun message enregistré.</p>
             ) : (
@@ -229,6 +281,9 @@ function VisitorChatPanel({
                 <article className="message" key={message.id}>
                   <strong>{message.role === "user" ? "Vous" : "Assistant"}</strong>
                   <p>{message.content}</p>
+                  {message.role === "assistant" && (
+                    <AssistantSources sources={message.sources} />
+                  )}
                 </article>
               ))
             )}
@@ -260,9 +315,19 @@ function VisitorChatPanel({
         </>
       )}
       {error && (
-        <p className="error-message" role="alert">
-          {error}
-        </p>
+        <div className="error-message" role="alert">
+          <p>{error}</p>
+          {retryAvailable && (
+            <button
+              className="secondary-button"
+              type="button"
+              disabled={busy || !content.trim()}
+              onClick={() => void sendVisitorText(content.trim())}
+            >
+              Réessayer
+            </button>
+          )}
+        </div>
       )}
     </section>
   );
@@ -421,6 +486,7 @@ function AuthenticatedCandidateWorkspace() {
   const [busy, setBusy] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
   const [error, setError] = useState("");
+  const [retryAvailable, setRetryAvailable] = useState(false);
 
   const loadWorkspace = useCallback(async () => {
     try {
@@ -538,15 +604,15 @@ function AuthenticatedCandidateWorkspace() {
     }
   }
 
-  async function handleSendMessage(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!activeConv || !messageText.trim()) return;
+  async function sendCandidateText(text: string) {
+    if (!activeConv || !text.trim()) return;
     setBusy(true);
     setError("");
+    setRetryAvailable(false);
     setStatusMessage("");
     try {
       const reply = await withFreshToken((t) =>
-        apiCandidateAgentChat(t, activeConv.id, messageText.trim()),
+        apiCandidateAgentChat(t, activeConv.id, text),
       );
       if (reply.pending_confirmations.length > 0) {
         setPendingConfirmations((prev) => {
@@ -565,13 +631,23 @@ function AuthenticatedCandidateWorkspace() {
       setActiveConv(detail);
       setConversations(list);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Envoi impossible.");
+      if (isRetryableServiceError(cause)) {
+        setError("Le service est temporairement indisponible. Réessayez dans un instant.");
+        setRetryAvailable(true);
+      } else {
+        setError(cause instanceof Error ? cause.message : "Envoi impossible.");
+      }
       withFreshToken((t) => apiGetConversation(t, activeConv.id))
         .then(setActiveConv)
         .catch(() => undefined);
     } finally {
       setBusy(false);
     }
+  }
+
+  async function handleSendMessage(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    await sendCandidateText(messageText.trim());
   }
 
   async function handleResolvePendingAction(actionId: string, approved: boolean) {
@@ -737,9 +813,19 @@ function AuthenticatedCandidateWorkspace() {
 
       {statusMessage && <p className="success-message">{statusMessage}</p>}
       {error && (
-        <p className="error-message" role="alert">
-          {error}
-        </p>
+        <div className="error-message" role="alert">
+          <p>{error}</p>
+          {retryAvailable && (
+            <button
+              className="secondary-button"
+              type="button"
+              disabled={busy || !messageText.trim()}
+              onClick={() => void sendCandidateText(messageText.trim())}
+            >
+              Réessayer
+            </button>
+          )}
+        </div>
       )}
 
       {/* Pending HITL Confirmations for Mutating Agent Tools */}
@@ -827,7 +913,7 @@ function AuthenticatedCandidateWorkspace() {
               </button>
             </div>
 
-            <div className="message-list" aria-live="polite">
+            <div className="message-list" aria-live="polite" aria-busy={busy}>
               {activeConv.messages.length === 0 ? (
                 <p>Aucun message dans cette conversation.</p>
               ) : (
@@ -835,6 +921,9 @@ function AuthenticatedCandidateWorkspace() {
                   <article className="message" key={m.id}>
                     <strong>{m.role === "user" ? "Vous" : "Assistant"}</strong>
                     <p>{m.content}</p>
+                    {m.role === "assistant" && (
+                      <AssistantSources sources={m.sources} />
+                    )}
                   </article>
                 ))
               )}
