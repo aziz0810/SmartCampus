@@ -10,15 +10,23 @@ the candidate approves the summary shown to them.
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.agent.registry import AgentActorContext, AgentToolSpec, ToolRegistry
-from app.models.applications import EQUIVALENCE_DECIDED
-from app.models.catalog import Program, Specialty
+from app.models.applications import (
+    EQUIVALENCE_DECIDED,
+    Appointment,
+    AppointmentSlot,
+    EquivalenceRequest,
+    Preregistration,
+)
+from app.models.catalog import Formation, Institution, Program, Specialty
+from app.models.equivalence import EquivalenceCourse
 from app.schemas.requests import AppointmentAction, AppointmentCreate
 from app.services import appointments, equivalences, preregistrations
 from app.services.request_common import (
@@ -220,6 +228,93 @@ def _submit_equivalence(db: Session, actor: AgentActorContext, args: Equivalence
     return _safe(run)
 
 
+# --- readable recaps shown before confirmation (SA-76) --------------------------------
+# Only the caller's own records are described; otherwise the generic text is kept.
+
+TUNIS = timezone(timedelta(hours=1))  # Tunisia: UTC+1, no daylight saving time
+_DAYS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+_MONTHS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
+           "septembre", "octobre", "novembre", "décembre")
+
+
+def _when(moment: datetime) -> str:
+    local = moment.astimezone(TUNIS)
+    return f"{_DAYS[local.weekday()]} {local.day} {_MONTHS[local.month - 1]} à {local:%H:%M} (heure de Tunis)"
+
+
+def _formation_label(db: Session, formation_id: int) -> str:
+    row = db.execute(
+        select(Formation.name, Institution.code)
+        .join(Institution, Institution.id == Formation.institution_id)
+        .where(Formation.id == formation_id)
+    ).first()
+    return f"« {row[0]} » ({row[1]})" if row else f"formation n°{formation_id}"
+
+
+def _own_prereg(db: Session, actor: AgentActorContext, prereg_id: int | None) -> Preregistration | None:
+    if prereg_id is None:
+        return None
+    prereg = db.get(Preregistration, prereg_id)
+    return prereg if prereg is not None and prereg.candidate_id == actor.user.id else None
+
+
+def _slot_text(db: Session, slot: AppointmentSlot) -> str:
+    institution = db.get(Institution, slot.institution_id)
+    mode = "en visio" if slot.mode == "visio" else "en présentiel"
+    return f"entretien {mode} à l'{institution.code if institution else 'établissement'}, le {_when(slot.starts_at)}"
+
+
+def _recap_book(db: Session, actor: AgentActorContext, args: BookArgs) -> str:
+    slot = db.get(AppointmentSlot, args.slot_id)
+    if slot is None:
+        return ""
+    text = f"Réserver : {_slot_text(db, slot)}"
+    prereg = _own_prereg(db, actor, args.preregistration_id)
+    if prereg is not None:
+        text += f", pour votre préinscription en {_formation_label(db, prereg.formation_id)}"
+    return text + ". Le rendez-vous sera confirmé dès votre accord."
+
+
+def _recap_appointment(verb: str):
+    def build(db: Session, actor: AgentActorContext, args: AppointmentIdArgs) -> str:
+        appointment = db.get(Appointment, args.appointment_id)
+        if appointment is None or appointment.candidate_id != actor.user.id:
+            return ""
+        slot = db.get(AppointmentSlot, appointment.slot_id)
+        reason = f" Motif : {args.reason}." if args.reason else ""
+        return f"{verb} votre rendez-vous : {_slot_text(db, slot)}.{reason}"
+    return build
+
+
+def _recap_submit_prereg(db: Session, actor: AgentActorContext, args: PreregistrationIdArgs) -> str:
+    prereg = _own_prereg(db, actor, args.preregistration_id)
+    if prereg is None:
+        return ""
+    year = f", année {prereg.academic_year}" if prereg.academic_year else ""
+    return (f"Soumettre votre préinscription en {_formation_label(db, prereg.formation_id)}{year}. "
+            "En confirmant, vous consentez au traitement de votre dossier par l'établissement ; "
+            "il ne sera plus modifiable.")
+
+
+def _recap_withdraw_prereg(db: Session, actor: AgentActorContext, args: PreregistrationIdArgs) -> str:
+    prereg = _own_prereg(db, actor, args.preregistration_id)
+    if prereg is None:
+        return ""
+    return (f"Abandonner votre préinscription en {_formation_label(db, prereg.formation_id)} "
+            f"(statut actuel : {prereg.status}). Cette décision est définitive pour ce dossier.")
+
+
+def _recap_submit_equivalence(db: Session, actor: AgentActorContext, args: EquivalenceIdArgs) -> str:
+    request = db.get(EquivalenceRequest, args.request_id)
+    if request is None or request.candidate_id != actor.user.id:
+        return ""
+    courses = db.scalar(select(func.count()).select_from(EquivalenceCourse)
+                        .where(EquivalenceCourse.equivalence_request_id == request.id)) or 0
+    return (f"Soumettre votre demande d'équivalence pour {_formation_label(db, request.target_formation_id)}, "
+            f"entrée en année {request.target_entry_year}, avec {courses} cours déclaré(s). "
+            "En confirmant, vous consentez à son examen par l'établissement.")
+
+
 # --- registration -----------------------------------------------------------------------
 
 
@@ -245,6 +340,7 @@ def register_application_tools(registry: ToolRegistry) -> None:
             name="book_appointment",
             description="Réserver un créneau d'entretien libre, éventuellement lié à une préinscription soumise. Nécessite confirmation.",
             args_schema=BookArgs, handler=_book, allowed_actors=CANDIDATE, mutating=True,
+            context_summary_builder=_recap_book,
             summary_builder=lambda a: f"Réserver le créneau n°{a.slot_id}"
             + (f" pour la préinscription n°{a.preregistration_id}." if a.preregistration_id else "."),
         ),
@@ -254,6 +350,7 @@ def register_application_tools(registry: ToolRegistry) -> None:
             args_schema=AppointmentIdArgs, handler=_appointment_action("confirm"),
             allowed_actors=CANDIDATE, mutating=True,
             summary_builder=lambda a: f"Confirmer le rendez-vous n°{a.appointment_id}.",
+            context_summary_builder=_recap_appointment("Confirmer"),
         ),
         AgentToolSpec(
             name="cancel_appointment",
@@ -261,12 +358,13 @@ def register_application_tools(registry: ToolRegistry) -> None:
             args_schema=AppointmentIdArgs, handler=_appointment_action("cancel"),
             allowed_actors=CANDIDATE, mutating=True,
             summary_builder=lambda a: f"Annuler le rendez-vous n°{a.appointment_id}.",
+            context_summary_builder=_recap_appointment("Annuler"),
         ),
         AgentToolSpec(
             name="submit_preregistration",
             description="Soumettre un brouillon de préinscription. La confirmation vaut consentement explicite du candidat.",
             args_schema=PreregistrationIdArgs, handler=_submit_preregistration,
-            allowed_actors=CANDIDATE, mutating=True,
+            allowed_actors=CANDIDATE, mutating=True, context_summary_builder=_recap_submit_prereg,
             summary_builder=lambda a: (
                 f"Soumettre la préinscription n°{a.preregistration_id}. En confirmant, vous consentez "
                 "au traitement de votre dossier par l'établissement."
@@ -276,7 +374,7 @@ def register_application_tools(registry: ToolRegistry) -> None:
             name="withdraw_preregistration",
             description="Abandonner une de mes préinscriptions encore ouvertes. Nécessite confirmation.",
             args_schema=PreregistrationIdArgs, handler=_withdraw_preregistration,
-            allowed_actors=CANDIDATE, mutating=True,
+            allowed_actors=CANDIDATE, mutating=True, context_summary_builder=_recap_withdraw_prereg,
             summary_builder=lambda a: f"Abandonner la préinscription n°{a.preregistration_id} (irréversible pour ce dossier).",
         ),
         AgentToolSpec(
@@ -284,7 +382,7 @@ def register_application_tools(registry: ToolRegistry) -> None:
             description="Soumettre une demande d'équivalence (brouillon ou dossier incomplet complété). "
                         "La confirmation vaut consentement explicite du candidat.",
             args_schema=EquivalenceIdArgs, handler=_submit_equivalence,
-            allowed_actors=CANDIDATE, mutating=True,
+            allowed_actors=CANDIDATE, mutating=True, context_summary_builder=_recap_submit_equivalence,
             summary_builder=lambda a: (
                 f"Soumettre la demande d'équivalence n°{a.request_id}. En confirmant, vous consentez "
                 "à son examen par l'établissement."

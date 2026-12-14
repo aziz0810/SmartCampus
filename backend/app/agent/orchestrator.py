@@ -474,7 +474,11 @@ def _build_planner_messages(
         "7. In Arabizi, recognize ch3andkom/3andkom as 'what do you offer' and chnajem naamel as "
         "a personalized next-study-step request. If the user states a diploma, domain, and target "
         "institution, pass those facts to recommend_formations instead of greeting or asking them again.\n"
-        "8. Return STRICT JSON only with keys: detected_language, intent, tool_calls "
+        "8. Procedures (submit or withdraw a preregistration, book/confirm/cancel an appointment, submit "
+        "an equivalence): collect information step by step. If an id or a choice is missing, first call the "
+        "read tools (get_my_applications, list_available_slots) and let the user choose; select the mutating "
+        "tool only when every argument comes from the user's explicit choice.\n"
+        "9. Return STRICT JSON only with keys: detected_language, intent, tool_calls "
         "(list of {\"tool\": string, \"arguments\": object}).\n"
         f"Available tools:\n{json.dumps(tools_desc, ensure_ascii=False)}"
     )
@@ -533,6 +537,8 @@ def _build_synthesis_messages(
         "to collect missing profile fields before making recommendations.\n"
         "9. When the user is continuing the conversation, answer the current question directly. Do not "
         "repeat the welcome greeting or say 'how can I help?' after the user has already explained the request.\n"
+        "10. For a procedure, ask only for the information still missing (one question at a time) and recap "
+        "what will be recorded before the user confirms.\n"
         f"Detected intent: {plan.intent} | Detected language: {plan.detected_language}."
     )
     if language_hint:

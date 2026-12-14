@@ -261,6 +261,11 @@ class AgentSecurityGuard:
             if spec.summary_builder is not None
             else f"Confirmer l'exécution de {spec.name}."
         )
+        if spec.context_summary_builder is not None:
+            try:
+                summary = spec.context_summary_builder(db, actor, parsed_args) or summary
+            except Exception:  # never block a confirmation because of the recap
+                pass
         now = datetime.now(timezone.utc)
         pending = AgentPendingAction(
             user_id=actor.user.id,
