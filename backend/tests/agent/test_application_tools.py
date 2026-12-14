@@ -127,3 +127,47 @@ def test_visitor_cannot_book_through_the_agent(make_agent_client, db_session):
     assert body["tool_calls"][0]["status"] == "denied"
     assert body["pending_confirmations"] == []
     assert BookArgs(slot_id=slot_id).slot_id == slot_id
+
+
+def test_confirmation_recap_is_readable_and_never_leaks_other_files(make_agent_client, db_session):
+    w = seed_world(db_session)
+    make_staff(db_session, "ent.recap@example.com", w.iit, ["entretien"])
+    make_candidate(db_session, "recap.me@example.com")
+    make_candidate(db_session, "recap.other@example.com")
+    client, _ = make_agent_client([])
+    ent, me, other = (login(client, e) for e in
+                      ("ent.recap@example.com", "recap.me@example.com", "recap.other@example.com"))
+    slot_id = _slot(client, ent, days=4)
+    my_prereg = client.post("/api/v1/preregistrations", headers=me, json={"formation_id": w.licence.id}).json()["id"]
+    client.post(f"/api/v1/preregistrations/{my_prereg}/submit", headers=me, json={"consent": True})
+
+    book = _plan("book_appointment", {"slot_id": slot_id, "preregistration_id": my_prereg})
+    client, provider = make_agent_client([book, "Récapitulatif.", book, "Récapitulatif."])
+    mine = client.post("/api/v1/agent/chat", headers=me, json={"message": "Réserve"}).json()
+    recap = mine["pending_confirmations"][0]["summary"]
+    assert "heure de Tunis" in recap and "IIT-R" in recap and "Licence Info" in recap
+    # The planner is told to collect missing information step by step.
+    assert "collect information step by step" in provider.calls[0][0]["content"]
+
+    # Someone else naming my pre-registration gets a recap without my formation.
+    theirs = client.post("/api/v1/agent/chat", headers=other, json={"message": "Réserve"}).json()
+    assert "Licence Info" not in theirs["pending_confirmations"][0]["summary"]
+
+
+def test_submit_recap_names_the_formation_and_falls_back_when_unknown(make_agent_client, db_session):
+    w = seed_world(db_session)
+    make_candidate(db_session, "recap.sub@example.com")
+    client, _ = make_agent_client([])
+    cand = login(client, "recap.sub@example.com")
+    pid = client.post("/api/v1/preregistrations", headers=cand,
+                      json={"formation_id": w.licence.id, "academic_year": "2026-2027"}).json()["id"]
+
+    client, _ = make_agent_client([
+        _plan("submit_preregistration", {"preregistration_id": pid}), "Récapitulatif.",
+        _plan("submit_preregistration", {"preregistration_id": 999999}), "Récapitulatif.",
+    ])
+    known = client.post("/api/v1/agent/chat", headers=cand, json={"message": "Soumets"}).json()
+    summary = known["pending_confirmations"][0]["summary"]
+    assert "Licence Info" in summary and "2026-2027" in summary and "consentez" in summary
+    unknown = client.post("/api/v1/agent/chat", headers=cand, json={"message": "Soumets"}).json()
+    assert unknown["pending_confirmations"][0]["summary"].startswith("Soumettre la préinscription n°999999")

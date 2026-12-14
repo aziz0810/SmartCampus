@@ -63,6 +63,9 @@ class AgentActorContext:
 
 ToolHandler = Callable[..., dict[str, Any] | Awaitable[dict[str, Any]]]
 SummaryBuilder = Callable[[BaseModel], str]
+# Optional richer recap that may read the database (e.g. slot date, formation
+# name). It must only describe the caller's own data.
+ContextSummaryBuilder = Callable[[Session, "AgentActorContext", BaseModel], str]
 
 
 @dataclass(frozen=True)
@@ -79,6 +82,7 @@ class AgentToolSpec:
     grounding_source: bool = False
     context_aware: bool = False
     summary_builder: SummaryBuilder | None = None
+    context_summary_builder: ContextSummaryBuilder | None = None
 
     def is_allowed_for(self, actor: AgentActorContext) -> bool:
         if actor.actor_type not in self.allowed_actors:
