@@ -183,7 +183,11 @@ def start_chat_turn(
 
 
 def add_assistant_message(
-    db: Session, session_id: uuid.UUID, content: str
+    db: Session,
+    session_id: uuid.UUID,
+    content: str,
+    *,
+    sources: list[dict[str, object]] | None = None,
 ) -> VisitorMessage:
     """Store an assistant reply in the temporary memory.
 
@@ -201,7 +205,12 @@ def add_assistant_message(
         raise VisitorSessionNotFound
     _ensure_not_expired(db, session)
 
-    message = VisitorMessage(session_id=session.id, role="assistant", content=content)
+    message = VisitorMessage(
+        session_id=session.id,
+        role="assistant",
+        content=content,
+        sources=sources or None,
+    )
     session.last_activity_at = datetime.now(timezone.utc)
     db.add(message)
     db.flush()

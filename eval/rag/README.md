@@ -1,8 +1,16 @@
+## SA-57: source-backed retrieval benchmark
+
+For the real-source retrieval benchmark, use [`sa57/README.md`](sa57/README.md),
+which contains 60 questions backed by pinned official IIT documents and an
+isolated PostgreSQL evaluation corpus. The fictional `corpus.json` and its
+54 French questions below are retained for the SA-58 answer-evaluation run;
+they are not official IIT or ISB data.
+
 # Évaluation du RAG
 
-Jeu de test pour mesurer la recherche dans les documents officiels (SA-57) et la qualité des réponses de `POST /api/v1/rag/answer`.
+Jeu synthétique pour mesurer la recherche et la qualité des réponses de `POST /api/v1/rag/answer`.
 
-## Le jeu de test (SA-57)
+## Jeu synthétique pour l'évaluation des réponses
 
 | Fichier | Contenu |
 |---|---|

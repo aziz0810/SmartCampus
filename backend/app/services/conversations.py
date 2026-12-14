@@ -154,6 +154,7 @@ def claim_visitor_session(
             conversation_id=conversation.id,
             role=vm.role,
             content=vm.content,
+            sources=vm.sources,
             created_at=vm.created_at,
         )
         db.add(cm)

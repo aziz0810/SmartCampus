@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "provenance_note": "Official IIT publications fetched through the existing robots-aware IIT scraper on 2026-12-08. Binary PDFs are not committed; the corpus builder pins their SHA-256 and extracts text into an isolated evaluation database. No official ISB source was available in the repository, so ISB-specific questions are unanswerable.",
+  "documents": [
+    {
+      "id": "iit-admission-criteria-2025",
+      "title": "Critères d’admission — DC-SC-17 (17/06/2025)",
+      "institution": "iit",
+      "category": "admission",
+      "language": "fr",
+      "source_url": "https://iit.tn/wp-content/uploads/2026/10/Criteres_d_admission.pdf",
+      "sha256": "c74138284e9d013fae87aa63e1bfb6ddbed89144a6615bccc61a507ffa0cca43",
+      "published_on": "2025-06-17",
+      "page_count": 3,
+      "is_demo": false
+    },
+    {
+      "id": "iit-student-guide-2024",
+      "title": "Guide des étudiants (version web, 2024)",
+      "institution": "iit",
+      "category": "frais",
+      "language": "fr",
+      "source_url": "https://iit.tn/wp-content/uploads/2024/04/Guide-des-Etudiants-version-finale-FOR-WEB.pdf",
+      "sha256": "2ca85746ff3aad56a5cf31ef57e425e3106e716e57245d71ab6ace5a39b2c682",
+      "published_on": "2024-04",
+      "page_count": 13,
+      "is_demo": false,
+      "notes": "Contains historical fee figures; questions about exact figures explicitly refer to this guide version."
+    },
+    {
+      "id": "iit-regulations-2024-2025",
+      "title": "Règlement intérieur IIT — DC-SC-04, année 2024-2025",
+      "institution": "iit",
+      "category": "reglement",
+      "language": "fr",
+      "source_url": "https://iit.tn/wp-content/uploads/2024/08/R%C3%A9glement%20int%C3%A9rieure%202024%202025.pdf",
+      "sha256": "8184c230e487921b4aa9d88a416a9a3f8b321d4ae2d187c369c59c3397604f31",
+      "published_on": "2024-07-24",
+      "page_count": 7,
+      "is_demo": false
+    },
+    {
+      "id": "iit-arsi-program-2025",
+      "title": "Plan d’études Génie Informatique — ARSI (2025)",
+      "institution": "iit",
+      "category": "programme",
+      "language": "fr",
+      "source_url": "https://iit.tn/wp-content/uploads/2025/08/Plan_EtudeARSI-1.pdf",
+      "sha256": "102f371ad0d7efe2e091493c3c68450357d98055074aa12d801899d878c5c33a",
+      "published_on": "2025-08",
+      "page_count": 3,
+      "is_demo": false
+    }
+  ]
+}

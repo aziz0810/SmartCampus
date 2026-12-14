@@ -219,6 +219,20 @@ class PoliteFetcher:
             (allowed if parser.can_fetch(self.settings.user_agent, page.url) else disallowed).append(page)
         return allowed, disallowed
 
+    def fetch_pdf_bytes(self, page) -> bytes:
+        """Fetch an allowed same-site PDF without writing its bytes to the cache."""
+        if self.robot_parser is None:
+            self.check_robots()
+        if not self.robot_parser.can_fetch(self.settings.user_agent, page.url):
+            raise PermissionError(f"robots.txt disallows {page.url}")
+
+        response = self._get(page.url, count_page=True)
+        content_type = response.headers.get("content-type", "").split(";", 1)[0].lower()
+        response_path = urlparse(str(response.url)).path.lower()
+        if content_type != "application/pdf" and not response_path.endswith(".pdf"):
+            raise ValueError(f"Expected a PDF response from {page.url}")
+        return response.content
+
     @staticmethod
     def _cache_stem(url: str) -> str:
         digest = hashlib.sha256(url.encode("utf-8")).hexdigest()[:16]

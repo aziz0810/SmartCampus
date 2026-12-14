@@ -146,6 +146,9 @@ async def agent_chat(
             message=payload.message,
             history=payload.history,
             language_hint=payload.language_hint,
+            runtime_context={
+                "embedding_provider": getattr(request.app.state, "embedding_provider", None)
+            },
         )
     except _LLM_ERRORS as exc:
         raise _error_for_llm_exception(exc) from None
@@ -188,12 +191,15 @@ async def visitor_session_agent_chat(
             message=payload.message,
             history=list(history),
             language_hint=payload.language_hint,
+            runtime_context={
+                "embedding_provider": getattr(request.app.state, "embedding_provider", None)
+            },
         )
     except _LLM_ERRORS as exc:
         raise _error_for_llm_exception(exc) from None
 
     try:
-        add_assistant_message(db, session_id, result.reply)
+        add_assistant_message(db, session_id, result.reply, sources=result.sources)
     except (VisitorSessionNotFound, VisitorSessionExpired) as exc:
         raise HTTPException(410, "Visitor session has expired.") from exc
 
@@ -259,6 +265,9 @@ async def candidate_conversation_agent_chat(
             message=payload.message,
             history=history,
             language_hint=payload.language_hint,
+            runtime_context={
+                "embedding_provider": getattr(request.app.state, "embedding_provider", None)
+            },
         )
     except _LLM_ERRORS as exc:
         raise _error_for_llm_exception(exc) from None
