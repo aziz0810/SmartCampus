@@ -189,6 +189,7 @@ code {
 .home-hero {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   flex: 1;
   align-items: center;
 }
@@ -509,10 +510,18 @@ input[type="checkbox"] {
   padding-bottom: 1.5rem;
 }
 
+/* The visitor chat fills whatever height the header leaves. */
+.candidate-page-shell:has(.visitor-stage) {
+  display: flex;
+  height: 100dvh;
+  min-height: 36rem;
+  flex-direction: column;
+}
+
 .visitor-stage {
   display: grid;
-  height: calc(100dvh - 7.5rem);
-  min-height: 32rem;
+  min-height: 0;
+  flex: 1;
   grid-template-columns: minmax(17rem, 24rem) minmax(0, 1fr);
   gap: clamp(1rem, 3vw, 3rem);
 }
@@ -876,8 +885,8 @@ input[type="checkbox"] {
 }
 
 .empty-orb {
-  width: min(17rem, 60vw);
-  height: min(17rem, 60vw);
+  width: min(17rem, 60vw, 24dvh);
+  height: min(17rem, 60vw, 24dvh);
 }
 
 .suggestion-chips {
@@ -974,14 +983,14 @@ input[type="checkbox"] {
   .home-orb {
     top: 0;
     right: 50%;
-    width: 30rem;
-    height: 30rem;
-    transform: translate(50%, -9rem);
+    width: min(30rem, 110vw);
+    height: min(30rem, 110vw);
+    transform: translate(50%, -4.5rem);
   }
 
   .home-hero {
     align-items: end;
-    padding-top: 15rem;
+    padding-top: min(17rem, 34dvh);
   }
 
   .home-copy {
@@ -990,7 +999,6 @@ input[type="checkbox"] {
 
   .visitor-stage {
     display: flex;
-    height: calc(100dvh - 6rem);
     flex-direction: column;
   }
 
@@ -1072,9 +1080,33 @@ input[type="checkbox"] {
     padding: 1rem 1.1rem;
   }
 
-  .site-header nav {
-    gap: 1rem;
-    font-size: 0.92rem;
+  .site-header nav,
+  .top-bar .button-row {
+    gap: 0.9rem;
+    font-size: 0.85rem;
+  }
+
+  .site-header nav a:first-child {
+    display: none;
+  }
+
+  .brand-link {
+    gap: 0.4rem;
+    font-size: 1.2rem;
+  }
+
+  .home-copy h1 {
+    font-size: clamp(2.6rem, 14vw, 3.6rem);
+  }
+
+  .home-copy > p {
+    margin-bottom: 1.4rem;
+    font-size: 1.05rem;
+  }
+
+  .suggestion-chips button {
+    padding-inline: 0.9rem;
+    font-size: 0.88rem;
   }
 
   .ask-bar .primary-button,
@@ -1088,7 +1120,12 @@ input[type="checkbox"] {
   }
 
   .candidate-page-shell > .top-bar {
+    gap: 0.5rem;
     margin-bottom: 0.75rem;
+  }
+
+  .candidate-page-shell > .top-bar .link-button {
+    font-size: 0.8rem;
   }
 
   .orientation-profile-panel .auth-form {
