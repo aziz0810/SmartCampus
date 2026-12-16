@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, type KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import {
   AgentSource,
@@ -37,6 +37,188 @@ import { useAuth } from "@/lib/authContext";
 
 const VISITOR_STORAGE_KEY = "smartcampus.visitor-session";
 
+function renderInlineMarkdown(text: string): ReactNode[] {
+  const nodes: ReactNode[] = [];
+  const tokenPattern = /\*\*(.+?)\*\*|__(.+?)__|`([^`]+)`|\[(\d+)\]/g;
+  let cursor = 0;
+  let match: RegExpExecArray | null;
+  let key = 0;
+
+  while ((match = tokenPattern.exec(text)) !== null) {
+    if (match.index > cursor) {
+      nodes.push(text.slice(cursor, match.index));
+    }
+    if (match[1] || match[2]) {
+      nodes.push(<strong key={`strong-${key}`}>{match[1] ?? match[2]}</strong>);
+    } else if (match[3]) {
+      nodes.push(<code key={`code-${key}`}>{match[3]}</code>);
+    } else if (match[4]) {
+      nodes.push(
+        <sup className="citation-chip" key={`citation-${key}`}>
+          {match[4]}
+        </sup>,
+      );
+    }
+    cursor = tokenPattern.lastIndex;
+    key += 1;
+  }
+  if (cursor < text.length) nodes.push(text.slice(cursor));
+  return nodes;
+}
+
+function MessageContent({ content }: { content: string }) {
+  type ListItem = { text: string; number: number };
+  type Block =
+    | { type: "paragraph"; lines: string[] }
+    | { type: "heading"; level: number; text: string }
+    | { type: "list"; ordered: boolean; items: ListItem[] }
+    | { type: "code"; text: string };
+
+  const blocks: Block[] = [];
+  let paragraph: string[] = [];
+  let list: { ordered: boolean; items: ListItem[] } | null = null;
+  let codeLines: string[] | null = null;
+
+  const flushParagraph = () => {
+    if (paragraph.length) blocks.push({ type: "paragraph", lines: paragraph });
+    paragraph = [];
+  };
+  const flushList = () => {
+    if (list) blocks.push({ type: "list", ...list });
+    list = null;
+  };
+
+  const sourceLines = content.replace(/\r\n?/g, "\n").split("\n");
+  const lines = sourceLines.flatMap((line) => {
+    const markers = Array.from(line.matchAll(/(?:^|\s)(\d{1,2})[.)]\s+/g));
+    if (markers.length < 2 || markers[0][1] !== "1") return [line];
+    if (!markers.every((marker, index) => Number(marker[1]) === index + 1)) return [line];
+
+    const expanded: string[] = [];
+    const firstIndex = markers[0].index ?? 0;
+    const prefix = line.slice(0, firstIndex).trim();
+    if (prefix) expanded.push(prefix);
+    markers.forEach((marker, index) => {
+      const start = (marker.index ?? 0) + marker[0].length;
+      const end = index + 1 < markers.length ? (markers[index + 1].index ?? line.length) : line.length;
+      expanded.push(`${marker[1]}. ${line.slice(start, end).trim()}`);
+    });
+    return expanded;
+  });
+
+  for (const line of lines) {
+    if (codeLines) {
+      if (line.trim().startsWith("```")) {
+        blocks.push({ type: "code", text: codeLines.join("\n") });
+        codeLines = null;
+      } else {
+        codeLines.push(line);
+      }
+      continue;
+    }
+    if (line.trim().startsWith("```")) {
+      flushParagraph();
+      flushList();
+      codeLines = [];
+      continue;
+    }
+    const heading = line.match(/^\s*(#{1,3})\s+(.+)$/);
+    if (heading) {
+      flushParagraph();
+      flushList();
+      blocks.push({ type: "heading", level: heading[1].length, text: heading[2] });
+      continue;
+    }
+    const orderedItem = line.match(/^\s*(\d+)[.)]\s+(.+)$/);
+    const unorderedItem = line.match(/^\s*[-*•]\s+(.+)$/);
+    const item = orderedItem ?? unorderedItem;
+    if (item) {
+      flushParagraph();
+      const ordered = Boolean(orderedItem);
+      if (list && list.ordered !== ordered) flushList();
+      if (!list) list = { ordered, items: [] };
+      list.items.push({
+        text: orderedItem ? orderedItem[2] : unorderedItem![1],
+        number: orderedItem ? Number(orderedItem[1]) : 0,
+      });
+      continue;
+    }
+    if (!line.trim()) {
+      flushParagraph();
+      flushList();
+      continue;
+    }
+    flushList();
+    paragraph.push(line);
+  }
+  flushParagraph();
+  flushList();
+  if (codeLines) blocks.push({ type: "code", text: codeLines.join("\n") });
+
+  return (
+    <div className="message-content" dir="auto">
+      {blocks.map((block, index) => {
+        if (block.type === "heading") {
+          return block.level === 1 ? (
+            <h3 key={index}>{renderInlineMarkdown(block.text)}</h3>
+          ) : (
+            <h4 key={index}>{renderInlineMarkdown(block.text)}</h4>
+          );
+        }
+        if (block.type === "paragraph") {
+          return (
+            <p key={index}>
+              {block.lines.map((line, lineIndex) => (
+                <span key={lineIndex}>
+                  {renderInlineMarkdown(line)}
+                  {lineIndex < block.lines.length - 1 ? <br /> : null}
+                </span>
+              ))}
+            </p>
+          );
+        }
+        if (block.type === "list") {
+          const items = block.items.map((item, itemIndex) => (
+            <li key={itemIndex}>{renderInlineMarkdown(item.text)}</li>
+          ));
+          return block.ordered ? (
+            <ol key={index} start={block.items[0]?.number || 1}>{items}</ol>
+          ) : (
+            <ul key={index}>{items}</ul>
+          );
+        }
+        return (
+          <pre key={index}>
+            <code>{block.text}</code>
+          </pre>
+        );
+      })}
+    </div>
+  );
+}
+
+function ChatMessage({
+  role,
+  content,
+  sources,
+}: {
+  role: "user" | "assistant";
+  content: string;
+  sources?: AgentSource[] | null;
+}) {
+  const isAssistant = role === "assistant";
+  return (
+    <article className={`chat-message ${isAssistant ? "chat-message--assistant" : "chat-message--user"}`}>
+      <div className="chat-avatar" aria-hidden="true">{isAssistant ? "AI" : "Vous"}</div>
+      <div className="chat-message-card" dir="auto">
+        <div className="chat-message-label">{isAssistant ? "SmartCampus AI" : "Vous"}</div>
+        <MessageContent content={content} />
+        {isAssistant ? <AssistantSources sources={sources} /> : null}
+      </div>
+    </article>
+  );
+}
+
 function readPendingVisitorSession(): VisitorSession | null {
   if (typeof window === "undefined") return null;
   const raw = sessionStorage.getItem(VISITOR_STORAGE_KEY);
@@ -50,9 +232,29 @@ function readPendingVisitorSession(): VisitorSession | null {
 
 function AssistantSources({ sources }: { sources: AgentSource[] | null | undefined }) {
   const safeSources = sources ?? [];
+  const fallbackSourceName = (source: AgentSource) => {
+    const labels: Record<string, string> = {
+      document_passage: "Document officiel",
+      formation: "Formation du catalogue",
+      tuition_fee: "Tarif du catalogue",
+      tuition_fees: "Tarif du catalogue",
+      admission_conditions: "Conditions d'admission",
+      program: "Programme",
+      institution: "Établissement",
+    };
+    const typeLabel = labels[source.type ?? ""] ?? "Source";
+    return source.id != null ? `${typeLabel} #${source.id}` : typeLabel;
+  };
+  if (safeSources.length === 0) {
+    return (
+      <p className="assistant-sources assistant-sources--empty">
+        Aucune source documentaire n’a été associée à cette réponse.
+      </p>
+    );
+  }
   return (
     <details className="assistant-sources">
-      <summary>Sources ({safeSources.length})</summary>
+      <summary>Sources utilisées ({safeSources.length})</summary>
       {safeSources.length === 0 ? (
         <p>Aucune source officielle citée.</p>
       ) : (
@@ -61,8 +263,10 @@ function AssistantSources({ sources }: { sources: AgentSource[] | null | undefin
             <li key={`${source.type ?? "source"}-${source.id ?? index}-${index}`}>
               <strong>
                 {source.citation ? `[${source.citation}] ` : ""}
-                {source.title ?? source.name ?? "Source officielle"}
+                {source.title?.trim() || source.name?.trim() || source.code?.trim() || fallbackSourceName(source)}
               </strong>
+              {source.is_demo ? <small> · Données fictives de démonstration</small> : null}
+              {source.review_required ? <small> · Extraction à vérifier</small> : null}
               {(source.page !== undefined && source.page !== null) || source.section ? (
                 <span>
                   {source.page != null ? ` · p. ${source.page}` : ""}
@@ -70,6 +274,14 @@ function AssistantSources({ sources }: { sources: AgentSource[] | null | undefin
                 </span>
               ) : null}
               {source.institution && <span> · {source.institution}</span>}
+              {source.source_url ? (
+                <span>
+                  {" · "}
+                  <a href={source.source_url} target="_blank" rel="noreferrer">
+                    Source
+                  </a>
+                </span>
+              ) : null}
               {source.excerpt && <p>{source.excerpt}</p>}
             </li>
           ))}
@@ -102,6 +314,12 @@ function VisitorChatPanel({
   const [error, setError] = useState("");
   const [retryAvailable, setRetryAvailable] = useState(false);
   const [remaining, setRemaining] = useState<number | null>(null);
+  const threadRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const thread = threadRef.current;
+    if (thread) thread.scrollTo({ top: thread.scrollHeight, behavior: "smooth" });
+  }, [messages, busy]);
 
   function resetSession(message: string) {
     sessionStorage.removeItem(VISITOR_STORAGE_KEY);
@@ -214,7 +432,7 @@ function VisitorChatPanel({
   }
 
   return (
-    <section className="panel">
+    <section className="panel visitor-chat-panel">
       <p className="eyebrow">Espace visiteur (sans compte)</p>
       <h1>Conversation invitée</h1>
       <p>
@@ -273,29 +491,45 @@ function VisitorChatPanel({
             </div>
           </div>
 
-          <div className="message-list" aria-live="polite" aria-busy={busy}>
+          <div ref={threadRef} className="chat-thread" aria-live="polite" aria-busy={busy}>
             {messages.length === 0 ? (
-              <p>Aucun message enregistré.</p>
+              <div className="chat-empty-state">
+                <span className="chat-empty-icon" aria-hidden="true">✦</span>
+                <h2>Parlons de votre orientation</h2>
+                <p>Posez une question sur les formations, les admissions ou la vie étudiante.</p>
+                <div className="suggestion-chips" aria-label="Exemples de questions">
+                  <button type="button" onClick={() => setContent("Quelles formations propose l’IIT ?")}>Quelles formations propose l’IIT ?</button>
+                  <button type="button" onClick={() => setContent("Quels sont les frais de scolarité ?")}>Quels sont les frais de scolarité ?</button>
+                  <button type="button" onClick={() => setContent("Comment poursuivre après une licence ?")}>Comment poursuivre après une licence ?</button>
+                </div>
+              </div>
             ) : (
               messages.map((message) => (
-                <article className="message" key={message.id}>
-                  <strong>{message.role === "user" ? "Vous" : "Assistant"}</strong>
-                  <p>{message.content}</p>
-                  {message.role === "assistant" && (
-                    <AssistantSources sources={message.sources} />
-                  )}
-                </article>
+                <ChatMessage
+                  key={message.id}
+                  role={message.role}
+                  content={message.content}
+                  sources={message.sources}
+                />
               ))
             )}
+            {busy ? <p className="chat-typing" role="status">SmartCampus AI prépare une réponse…</p> : null}
           </div>
 
-          <form className="message-form" onSubmit={sendMessage}>
-            <label htmlFor="visitor-message">Votre message</label>
+          <form className="message-form chat-composer" onSubmit={sendMessage}>
+            <label htmlFor="visitor-message">Votre question</label>
             <textarea
               id="visitor-message"
               maxLength={2000}
+              placeholder="Écrivez votre question ici…"
               value={content}
               onChange={(event) => setContent(event.target.value)}
+              onKeyDown={(event: KeyboardEvent<HTMLTextAreaElement>) => {
+                if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  event.currentTarget.form?.requestSubmit();
+                }
+              }}
               required
             />
             <div className="button-row">
@@ -487,6 +721,12 @@ function AuthenticatedCandidateWorkspace() {
   const [statusMessage, setStatusMessage] = useState("");
   const [error, setError] = useState("");
   const [retryAvailable, setRetryAvailable] = useState(false);
+  const threadRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const thread = threadRef.current;
+    if (thread) thread.scrollTo({ top: thread.scrollHeight, behavior: "smooth" });
+  }, [activeConv?.messages, busy]);
 
   const loadWorkspace = useCallback(async () => {
     try {
@@ -860,100 +1100,154 @@ function AuthenticatedCandidateWorkspace() {
         </section>
       ))}
 
-      {/* Permanent Conversations Section */}
-      <section className="panel">
-        <div className="top-bar">
-          <div>
-            <p className="eyebrow">Mes conversations</p>
-            <h1>Espace candidat — {user?.full_name}</h1>
-          </div>
-          <button
-            className="primary-button"
-            type="button"
-            disabled={busy}
-            onClick={handleNewConversation}
-          >
-            + Nouvelle conversation
-          </button>
-        </div>
-
-        <div className="conversation-tabs">
-          {conversations.length === 0 ? (
-            <p>Aucune conversation enregistrée pour le moment.</p>
-          ) : (
-            conversations.map((c) => (
+      {/* Conversations and chat */}
+      <section className="panel candidate-chat-panel">
+        <div className="candidate-chat-layout">
+          <aside className="conversation-sidebar" aria-label="Mes conversations">
+            <div className="conversation-sidebar-heading">
+              <div>
+                <p className="eyebrow">Espace candidat</p>
+                <h2>Conversations</h2>
+              </div>
               <button
-                key={c.id}
+                className="new-conversation-button"
                 type="button"
-                className={
-                  activeConv?.id === c.id ? "tab-button active" : "tab-button"
-                }
-                onClick={() => openConversation(c.id)}
-              >
-                {c.title || `Conversation #${c.id}`} ({c.message_count})
-              </button>
-            ))
-          )}
-        </div>
-
-        {activeConv && (
-          <div style={{ marginTop: "1rem" }}>
-            <div className="top-bar">
-              <span className="session-meta">
-                {activeConv.title || `Conversation #${activeConv.id}`}
-                {activeConv.visitor_session_id ? " · Issue d’une session invitée" : ""}
-              </span>
-              <button
-                type="button"
-                className="link-button"
+                aria-label="Nouvelle conversation"
+                title="Nouvelle conversation"
                 disabled={busy}
-                onClick={() => handleDeleteConversation(activeConv.id)}
+                onClick={handleNewConversation}
               >
-                Supprimer
+                +
               </button>
             </div>
-
-            <div className="message-list" aria-live="polite" aria-busy={busy}>
-              {activeConv.messages.length === 0 ? (
-                <p>Aucun message dans cette conversation.</p>
-              ) : (
-                activeConv.messages.map((m) => (
-                  <article className="message" key={m.id}>
-                    <strong>{m.role === "user" ? "Vous" : "Assistant"}</strong>
-                    <p>{m.content}</p>
-                    {m.role === "assistant" && (
-                      <AssistantSources sources={m.sources} />
-                    )}
-                  </article>
-                ))
-              )}
-            </div>
-
-            <form className="message-form" onSubmit={handleSendMessage}>
-              <label htmlFor="candidate-message">Nouveau message</label>
-              <textarea
-                id="candidate-message"
-                maxLength={4000}
-                value={messageText}
-                onChange={(e) => setMessageText(e.target.value)}
-                required
-              />
-              <div className="button-row">
-                <button
-                  className="primary-button"
-                  disabled={busy || !messageText.trim()}
-                >
-                  {busy ? "Envoi…" : "Envoyer"}
+            {conversations.length === 0 ? (
+              <div className="conversation-list-empty">
+                <p>Vos conversations apparaîtront ici.</p>
+                <button className="secondary-button" type="button" disabled={busy} onClick={handleNewConversation}>
+                  Créer la première
                 </button>
               </div>
-            </form>
+            ) : (
+              <div className="conversation-list">
+                {conversations.map((conversation) => (
+                  <button
+                    key={conversation.id}
+                    type="button"
+                    className={
+                      activeConv?.id === conversation.id
+                        ? "conversation-item conversation-item--active"
+                        : "conversation-item"
+                    }
+                    aria-current={activeConv?.id === conversation.id ? "page" : undefined}
+                    onClick={() => openConversation(conversation.id)}
+                    disabled={busy}
+                  >
+                    <span className="conversation-item-title">
+                      {conversation.title || `Conversation #${conversation.id}`}
+                    </span>
+                    <span className="conversation-count" aria-label={`${conversation.message_count} messages`}>
+                      {conversation.message_count}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="conversation-sidebar-note">
+              Les réponses s’appuient sur le catalogue et les documents disponibles.
+            </div>
+          </aside>
+
+          <div className="candidate-chat-main">
+            {activeConv ? (
+              <>
+                <header className="chat-main-header">
+                  <div>
+                    <p className="eyebrow">Assistant d’orientation</p>
+                    <h1>{activeConv.title || "Votre conversation"}</h1>
+                    <p className="chat-header-subtitle">
+                      Bonjour {user?.full_name?.split(" ")[0]}. Posez votre question en français, en arabe ou en Arabizi.
+                      {activeConv.visitor_session_id ? " Conversation invitée associée à votre compte." : ""}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="link-button delete-conversation-button"
+                    disabled={busy}
+                    onClick={() => handleDeleteConversation(activeConv.id)}
+                  >
+                    Supprimer
+                  </button>
+                </header>
+
+                <div ref={threadRef} className="chat-thread" aria-live="polite" aria-busy={busy}>
+                  {activeConv.messages.length === 0 ? (
+                    <div className="chat-empty-state">
+                      <span className="chat-empty-icon" aria-hidden="true">✦</span>
+                      <h2>Comment puis-je vous aider ?</h2>
+                      <p>Demandez des informations sur les formations, les tarifs ou les conditions d’admission.</p>
+                      <div className="suggestion-chips" aria-label="Exemples de questions">
+                        <button type="button" onClick={() => setMessageText("Quelles formations propose l’IIT ?")}>Quelles formations propose l’IIT ?</button>
+                        <button type="button" onClick={() => setMessageText("Que puis-je faire après ma licence ?")}>Que puis-je faire après ma licence ?</button>
+                        <button type="button" onClick={() => setMessageText("Comment candidater ?")}>Comment candidater ?</button>
+                      </div>
+                    </div>
+                  ) : (
+                    activeConv.messages.map((message) => (
+                      <ChatMessage
+                        key={message.id}
+                        role={message.role}
+                        content={message.content}
+                        sources={message.sources}
+                      />
+                    ))
+                  )}
+                  {busy ? <p className="chat-typing" role="status">SmartCampus AI prépare une réponse…</p> : null}
+                </div>
+
+                <form className="message-form chat-composer" onSubmit={handleSendMessage}>
+                  <label htmlFor="candidate-message">Votre question</label>
+                  <div className="chat-input-row">
+                    <textarea
+                      id="candidate-message"
+                      maxLength={4000}
+                      placeholder="Ex. J’ai une licence en mécanique. Quelles options sont possibles à l’IIT ?"
+                      value={messageText}
+                      onChange={(e) => setMessageText(e.target.value)}
+                      onKeyDown={(event: KeyboardEvent<HTMLTextAreaElement>) => {
+                        if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                          event.preventDefault();
+                          event.currentTarget.form?.requestSubmit();
+                        }
+                      }}
+                      required
+                    />
+                    <button
+                      className="primary-button send-button"
+                      disabled={busy || !messageText.trim()}
+                    >
+                      {busy ? "Envoi…" : "Envoyer"}
+                    </button>
+                  </div>
+                  <p className="composer-hint">Entrée pour envoyer · Maj + Entrée pour une nouvelle ligne</p>
+                </form>
+              </>
+            ) : (
+              <div className="chat-empty-state new-chat-empty-state">
+                <span className="chat-empty-icon" aria-hidden="true">✦</span>
+                <h1>Commencez une conversation</h1>
+                <p>Créez une conversation pour poser vos questions à l’assistant SmartCampus.</p>
+                <button className="primary-button" type="button" disabled={busy} onClick={handleNewConversation}>
+                  Nouvelle conversation
+                </button>
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </section>
 
       {/* Candidate Profile & Personalized Orientation Section */}
       {profile && (
-        <section className="panel">
+        <section className="panel orientation-profile-panel">
           <p className="eyebrow">Parcours d’orientation personnalisée</p>
           <h2>Mon profil &amp; recommandations</h2>
           <form className="auth-form" onSubmit={handleSaveProfile}>
@@ -1052,14 +1346,14 @@ export default function CandidatePage() {
 
   if (isLoading) {
     return (
-      <main className="page-shell">
+    <main className="page-shell candidate-page-shell">
         <p>Chargement…</p>
       </main>
     );
   }
 
   return (
-    <main className="page-shell">
+    <main className="page-shell candidate-page-shell">
       <div className="top-bar">
         <Link href="/" className="back-link">
           ← Accueil

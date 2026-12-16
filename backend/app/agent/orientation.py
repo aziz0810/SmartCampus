@@ -51,6 +51,11 @@ def _tokens(text: str | None) -> set[str]:
     return {tok for tok in raw if tok not in stopwords}
 
 
+def _review_required(row: Any) -> bool:
+    source_note = getattr(row, "source_note", None)
+    return bool(source_note and "needs_review=true" in source_note.casefold())
+
+
 def _infer_route(diplome: str | None, niveau: str | None) -> str | None:
     text = f"{_norm(diplome)} {_norm(niveau)}"
     if any(k in text for k in ("prepa", "preparatoire", "mp", "pc", "pt")):
@@ -221,6 +226,10 @@ def recommend_formations(
     recommendations: list[dict[str, Any]] = []
 
     for formation, institution in rows:
+        # Recommendation results are shown as real study options; fictional
+        # demonstration rows must never compete with published formations.
+        if formation.is_demo:
+            continue
         if not is_catalog_row_allowed(
             enabled_sources,
             institution_code=institution.code,
@@ -238,27 +247,34 @@ def recommend_formations(
                 select(Specialty).where(Specialty.formation_id == formation.id)
             ).all()
         )
+        specialties = [
+            specialty for specialty in specialties
+            if not specialty.is_demo and specialty.name.strip().casefold() not in {"general", "général", "generale", "générale"}
+        ]
         prerequisites = list(
             db.scalars(
                 select(FormationPrerequisite).where(
-                    FormationPrerequisite.formation_id == formation.id
+                    FormationPrerequisite.formation_id == formation.id,
+                    FormationPrerequisite.is_demo.is_(False),
                 )
             ).all()
         )
         conditions = list(
             db.scalars(
                 select(AdmissionCondition).where(
-                    AdmissionCondition.formation_id == formation.id
+                    AdmissionCondition.formation_id == formation.id,
+                    AdmissionCondition.is_demo.is_(False),
                 )
             ).all()
         )
         fees = list(
             db.scalars(
                 select(TuitionFee)
-                .where(TuitionFee.formation_id == formation.id)
+                .where(TuitionFee.formation_id == formation.id, TuitionFee.is_demo.is_(False))
                 .order_by(TuitionFee.academic_year.desc())
             ).all()
         )
+        fees = [fee for fee in fees if not _review_required(fee)]
 
         # Load accepted qualifications per condition
         cond_quals: dict[int, list[Qualification]] = {c.id: [] for c in conditions}
@@ -406,6 +422,7 @@ def recommend_formations(
                 ),
                 "justification": " ".join(justification_parts),
                 "is_demo": formation.is_demo,
+                "review_required": _review_required(formation),
             }
         )
 
@@ -433,6 +450,7 @@ def recommend_formations(
                 "name": r["name"],
                 "institution": r["institution"],
                 "is_demo": r["is_demo"],
+                "review_required": r["review_required"],
             }
             for r in top
         ],
