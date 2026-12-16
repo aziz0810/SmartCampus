@@ -13,6 +13,7 @@ export interface VisitorSession {
 export interface AgentSource {
   type?: string;
   id?: number;
+  code?: string;
   name?: string;
   title?: string;
   citation?: number;
@@ -21,6 +22,8 @@ export interface AgentSource {
   institution?: string | null;
   excerpt?: string;
   is_demo?: boolean;
+  review_required?: boolean;
+  source_url?: string | null;
 }
 
 export interface VisitorMessage {
