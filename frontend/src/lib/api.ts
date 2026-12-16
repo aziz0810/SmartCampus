@@ -1,6 +1,9 @@
 const apiBaseUrl =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
+/** Question typed on the home page, sent when the chat opens. */
+export const FIRST_QUESTION_KEY = "smartcampus.first-question";
+
 export interface VisitorSession {
   session_id: string;
   access_token: string;
@@ -72,6 +75,9 @@ async function request(
   const response = await fetch(`${apiBaseUrl}${path}`, {
     ...init,
     headers,
+  }).catch(() => {
+    // fetch only rejects when the server cannot be reached at all.
+    throw new ApiError("Impossible de joindre le serveur SmartCampus.", 0);
   });
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as

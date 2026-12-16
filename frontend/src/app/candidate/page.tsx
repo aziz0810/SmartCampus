@@ -3,12 +3,16 @@
 import Link from "next/link";
 import { FormEvent, type KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
+import { BrandLink } from "@/components/BrandLink";
+import { CampusOrb } from "@/components/CampusOrb";
+import { ThinkingIndicator } from "@/components/ThinkingIndicator";
 import {
   AgentSource,
   ApiError,
   agentChatInVisitorSession,
   createVisitorSession,
   deleteVisitorSession,
+  FIRST_QUESTION_KEY,
   getVisitorMessages,
   isSessionGone,
   VisitorMessage,
@@ -209,7 +213,6 @@ function ChatMessage({
   const isAssistant = role === "assistant";
   return (
     <article className={`chat-message ${isAssistant ? "chat-message--assistant" : "chat-message--user"}`}>
-      <div className="chat-avatar" aria-hidden="true">{isAssistant ? "AI" : "Vous"}</div>
       <div className="chat-message-card" dir="auto">
         <div className="chat-message-label">{isAssistant ? "SmartCampus AI" : "Vous"}</div>
         <MessageContent content={content} />
@@ -294,13 +297,54 @@ function AssistantSources({ sources }: { sources: AgentSource[] | null | undefin
 function isRetryableServiceError(cause: unknown): boolean {
   return (
     (cause instanceof ApiError || cause instanceof AuthApiError) &&
-    [503, 504].includes(cause.status)
+    [0, 502, 503, 504].includes(cause.status)
   );
+}
+
+/** A message the visitor can act on, instead of a raw API error. */
+function describeServiceError(cause: unknown, fallback: string): string {
+  if (cause instanceof ApiError || cause instanceof AuthApiError) {
+    if (cause.status === 0) {
+      return "Le serveur SmartCampus ne répond pas. Vérifiez qu’il est démarré, puis réessayez.";
+    }
+    if (cause.status === 504) {
+      return "L’assistant a mis trop de temps à répondre. Réessayez dans un instant.";
+    }
+    if (cause.status === 502 || cause.status === 503) {
+      return "L’assistant est momentanément indisponible. Réessayez dans un instant.";
+    }
+    if (cause.status === 429) {
+      return cause.message.includes("message limit")
+        ? "Vous avez atteint la limite de messages. Supprimez cette session pour en ouvrir une nouvelle."
+        : "Trop de demandes à la fois. Patientez quelques secondes, puis réessayez.";
+    }
+  }
+  return cause instanceof Error ? cause.message : fallback;
+}
+
+/** A retried question is stored again by the API: show it only once. */
+function withoutRepeatedQuestions<T extends { role: string; content: string }>(messages: T[]): T[] {
+  return messages.filter((message, index) => {
+    const next = messages[index + 1];
+    return !(message.role === "user" && next?.role === "user" && next.content === message.content);
+  });
+}
+
+function takeFirstQuestion(): string {
+  const question = sessionStorage.getItem(FIRST_QUESTION_KEY) ?? "";
+  sessionStorage.removeItem(FIRST_QUESTION_KEY);
+  return question.trim();
 }
 
 // ---------------------------------------------------------------------------
 // Guest Visitor Chat (Free access without account)
 // ---------------------------------------------------------------------------
+
+const VISITOR_SUGGESTIONS = [
+  "Quelles formations propose l’IIT ?",
+  "Quels sont les frais de scolarité ?",
+  "Comment poursuivre après une licence ?",
+];
 
 function VisitorChatPanel({
   onRequestAuth,
@@ -312,8 +356,8 @@ function VisitorChatPanel({
   const [content, setContent] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [retryAvailable, setRetryAvailable] = useState(false);
-  const [remaining, setRemaining] = useState<number | null>(null);
   const threadRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -321,205 +365,202 @@ function VisitorChatPanel({
     if (thread) thread.scrollTo({ top: thread.scrollHeight, behavior: "smooth" });
   }, [messages, busy]);
 
-  function resetSession(message: string) {
+  function storeSession(next: VisitorSession) {
+    sessionStorage.setItem(VISITOR_STORAGE_KEY, JSON.stringify(next));
+    setSession(next);
+  }
+
+  function clearSession() {
     sessionStorage.removeItem(VISITOR_STORAGE_KEY);
     setSession(null);
     setMessages([]);
-    setRemaining(null);
-    setError(message);
-    setRetryAvailable(false);
   }
 
-  function handleError(cause: unknown, fallback: string) {
-    if (isSessionGone(cause)) {
-      resetSession("Votre session a expiré ou n’existe plus. Commencez-en une nouvelle.");
-      return;
+  async function openSession(): Promise<VisitorSession> {
+    const created = await createVisitorSession();
+    storeSession(created);
+    return created;
+  }
+
+  /** Sends a question; opens the temporary session on first use or after expiry. */
+  async function sendVisitorText(text: string, current: VisitorSession | null = session) {
+    if (!text || busy) return;
+    const draft: VisitorMessage = {
+      id: -Date.now(),
+      role: "user",
+      content: text,
+      created_at: new Date().toISOString(),
+    };
+    let active = current;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    setRetryAvailable(false);
+    setContent("");
+    setMessages((previous) => [...previous, draft]);
+    try {
+      if (!active) active = await openSession();
+      let reply;
+      try {
+        reply = await agentChatInVisitorSession(active.session_id, active.access_token, text);
+      } catch (cause) {
+        if (!isSessionGone(cause)) throw cause;
+        active = await openSession();
+        setMessages([draft]);
+        setNotice("Votre session précédente avait expiré. Une nouvelle vient d’être ouverte.");
+        reply = await agentChatInVisitorSession(active.session_id, active.access_token, text);
+      }
+      setMessages(await getVisitorMessages(active.session_id, active.access_token));
+      if (reply.messages_remaining !== null) {
+        storeSession({ ...active, messages_remaining: reply.messages_remaining });
+      }
+    } catch (cause) {
+      setError(describeServiceError(cause, "Échec d’envoi."));
+      setRetryAvailable(isRetryableServiceError(cause));
+      setContent(text);
+      if (active) {
+        getVisitorMessages(active.session_id, active.access_token)
+          .then(setMessages)
+          .catch(() => undefined);
+      } else {
+        setMessages((previous) => previous.filter((message) => message.id !== draft.id));
+      }
+    } finally {
+      setBusy(false);
     }
-    setError(cause instanceof Error ? cause.message : fallback);
   }
 
   useEffect(() => {
-    const restored = readPendingVisitorSession();
-    if (!restored) return;
-    setSession(restored);
-    setRemaining(restored.messages_remaining);
-    getVisitorMessages(restored.session_id, restored.access_token)
-      .then(setMessages)
-      .catch((cause: unknown) => handleError(cause, "Échec de chargement."));
+    const question = takeFirstQuestion();
+    async function restore() {
+      let restored = readPendingVisitorSession();
+      if (restored) {
+        setSession(restored);
+        try {
+          setMessages(await getVisitorMessages(restored.session_id, restored.access_token));
+        } catch (cause) {
+          if (isSessionGone(cause)) {
+            clearSession();
+            restored = null;
+            if (!question) {
+              setNotice("Votre session précédente a expiré. Posez une question pour en ouvrir une nouvelle.");
+            }
+          } else if (!question) {
+            setError(describeServiceError(cause, "Échec de chargement."));
+          }
+        }
+      }
+      if (question) await sendVisitorText(question, restored);
+    }
+    void restore();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  async function startSession() {
-    setBusy(true);
-    setError("");
-    try {
-      const created = await createVisitorSession();
-      sessionStorage.setItem(VISITOR_STORAGE_KEY, JSON.stringify(created));
-      setSession(created);
-      setRemaining(created.message_limit);
-      setMessages([]);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Échec de création.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function sendVisitorText(text: string) {
-    if (!session || !text.trim()) return;
-    setBusy(true);
-    setError("");
-    setRetryAvailable(false);
-    try {
-      const reply = await agentChatInVisitorSession(
-        session.session_id,
-        session.access_token,
-        text,
-      );
-      const refreshedMessages = await getVisitorMessages(
-        session.session_id,
-        session.access_token,
-      );
-      setMessages(refreshedMessages);
-      if (reply.messages_remaining !== null) {
-        setRemaining(reply.messages_remaining);
-        const updated = { ...session, messages_remaining: reply.messages_remaining };
-        sessionStorage.setItem(VISITOR_STORAGE_KEY, JSON.stringify(updated));
-        setSession(updated);
-      }
-      setContent("");
-    } catch (cause) {
-      if (isRetryableServiceError(cause)) {
-        setError("Le service est temporairement indisponible. Réessayez dans un instant.");
-        setRetryAvailable(true);
-      } else {
-        handleError(cause, "Échec d’envoi.");
-      }
-      if (!isSessionGone(cause)) {
-        getVisitorMessages(session.session_id, session.access_token)
-          .then(setMessages)
-          .catch(() => undefined);
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function sendMessage(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    await sendVisitorText(content.trim());
-  }
 
   async function endSession() {
     if (!session) return;
     setBusy(true);
     setError("");
+    setNotice("");
     try {
       await deleteVisitorSession(session.session_id, session.access_token);
-      sessionStorage.removeItem(VISITOR_STORAGE_KEY);
-      setSession(null);
-      setMessages([]);
-      setRemaining(null);
+      clearSession();
     } catch (cause) {
       if (isSessionGone(cause)) {
-        resetSession("");
-        return;
+        clearSession();
+      } else {
+        setError(describeServiceError(cause, "Échec de suppression."));
       }
-      setError(cause instanceof Error ? cause.message : "Échec de suppression.");
     } finally {
       setBusy(false);
     }
   }
 
+  const shownMessages = withoutRepeatedQuestions(messages);
+
   return (
-    <section className="panel visitor-chat-panel">
-      <p className="eyebrow">Espace visiteur (sans compte)</p>
-      <h1>Conversation invitée</h1>
-      <p>
-        Accès libre sans inscription. Votre session est temporaire (liée à cet
-        onglet) et vous pourrez l’associer à votre compte candidat à tout moment.
-      </p>
-
-      {!session ? (
-        <div className="button-row">
-          <button className="primary-button" onClick={startSession} disabled={busy}>
-            {busy ? "Création…" : "Commencer sans compte"}
-          </button>
-          <button
-            className="secondary-button"
-            type="button"
-            onClick={() => onRequestAuth("login")}
-          >
-            Se connecter
-          </button>
-          <button
-            className="secondary-button"
-            type="button"
-            onClick={() => onRequestAuth("register")}
-          >
-            Créer un compte candidat
-          </button>
+    <section className="visitor-stage">
+      <aside className="visitor-side">
+        <CampusOrb thinking={busy} className="side-orb" />
+        <div className="side-copy">
+          <h1>Parlons de votre orientation</h1>
+          <p>Aucun compte nécessaire. Vous pourrez rattacher cette conversation à votre dossier plus tard.</p>
+          <div className="button-row">
+            <button className="secondary-button" type="button" onClick={() => onRequestAuth("register")}>
+              Garder cette conversation
+            </button>
+          </div>
         </div>
-      ) : (
-        <>
-          <p className="session-meta">
-            Session temporaire valable jusqu’au{" "}
-            {new Date(session.expires_at).toLocaleString("fr-FR")} ·{" "}
-            {remaining ?? session.message_limit} messages restants
-          </p>
-
-          <div className="claim-banner">
+        {session ? (
+          <div className="session-meta">
             <p>
-              Vous souhaitez sauvegarder cette conversation dans votre dossier ?
-              Connectez-vous ou créez un compte candidat.
+              Session temporaire jusqu’au{" "}
+              {new Date(session.expires_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}.{" "}
+              {session.messages_remaining} messages restants.
             </p>
-            <div className="button-row">
-              <button
-                className="primary-button"
-                type="button"
-                onClick={() => onRequestAuth("register")}
-              >
-                Créer un compte
-              </button>
+            <button className="link-button" type="button" disabled={busy} onClick={endSession}>
+              Supprimer la session
+            </button>
+          </div>
+        ) : null}
+      </aside>
+
+      <div className="visitor-main">
+        <div ref={threadRef} className="chat-thread" aria-live="polite" aria-busy={busy}>
+          {shownMessages.length === 0 && !busy ? (
+            <div className="chat-empty-state">
+              <h2>Que voulez-vous savoir ?</h2>
+              <p>Formations, admissions, tarifs, documents officiels.</p>
+              <div className="suggestion-chips" aria-label="Exemples de questions">
+                {VISITOR_SUGGESTIONS.map((suggestion) => (
+                  <button key={suggestion} type="button" onClick={() => void sendVisitorText(suggestion)}>
+                    {suggestion}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            shownMessages.map((message) => (
+              <ChatMessage
+                key={message.id}
+                role={message.role}
+                content={message.content}
+                sources={message.sources}
+              />
+            ))
+          )}
+          {busy ? <ThinkingIndicator /> : null}
+        </div>
+
+        {notice && <p className="notice-message" role="status">{notice}</p>}
+        {error && (
+          <div className="error-message" role="alert">
+            <p>{error}</p>
+            {retryAvailable && (
               <button
                 className="secondary-button"
                 type="button"
-                onClick={() => onRequestAuth("login")}
+                disabled={busy || !content.trim()}
+                onClick={() => void sendVisitorText(content.trim())}
               >
-                Se connecter
+                Réessayer
               </button>
-            </div>
-          </div>
-
-          <div ref={threadRef} className="chat-thread" aria-live="polite" aria-busy={busy}>
-            {messages.length === 0 ? (
-              <div className="chat-empty-state">
-                <span className="chat-empty-icon" aria-hidden="true">✦</span>
-                <h2>Parlons de votre orientation</h2>
-                <p>Posez une question sur les formations, les admissions ou la vie étudiante.</p>
-                <div className="suggestion-chips" aria-label="Exemples de questions">
-                  <button type="button" onClick={() => setContent("Quelles formations propose l’IIT ?")}>Quelles formations propose l’IIT ?</button>
-                  <button type="button" onClick={() => setContent("Quels sont les frais de scolarité ?")}>Quels sont les frais de scolarité ?</button>
-                  <button type="button" onClick={() => setContent("Comment poursuivre après une licence ?")}>Comment poursuivre après une licence ?</button>
-                </div>
-              </div>
-            ) : (
-              messages.map((message) => (
-                <ChatMessage
-                  key={message.id}
-                  role={message.role}
-                  content={message.content}
-                  sources={message.sources}
-                />
-              ))
             )}
-            {busy ? <p className="chat-typing" role="status">SmartCampus AI prépare une réponse…</p> : null}
           </div>
+        )}
 
-          <form className="message-form chat-composer" onSubmit={sendMessage}>
-            <label htmlFor="visitor-message">Votre question</label>
+        <form
+          className="message-form chat-composer"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void sendVisitorText(content.trim());
+          }}
+        >
+          <label className="sr-only" htmlFor="visitor-message">Votre question</label>
+          <div className="chat-input-row">
             <textarea
               id="visitor-message"
+              rows={1}
+              dir="auto"
               maxLength={2000}
               placeholder="Écrivez votre question ici…"
               value={content}
@@ -532,37 +573,12 @@ function VisitorChatPanel({
               }}
               required
             />
-            <div className="button-row">
-              <button className="primary-button" disabled={busy || !content.trim()}>
-                {busy ? "Envoi…" : "Envoyer"}
-              </button>
-              <button
-                className="secondary-button"
-                type="button"
-                disabled={busy}
-                onClick={endSession}
-              >
-                Terminer et supprimer la session
-              </button>
-            </div>
-          </form>
-        </>
-      )}
-      {error && (
-        <div className="error-message" role="alert">
-          <p>{error}</p>
-          {retryAvailable && (
-            <button
-              className="secondary-button"
-              type="button"
-              disabled={busy || !content.trim()}
-              onClick={() => void sendVisitorText(content.trim())}
-            >
-              Réessayer
+            <button className="primary-button send-button" disabled={busy || !content.trim()}>
+              {busy ? "Envoi…" : "Envoyer"}
             </button>
-          )}
-        </div>
-      )}
+          </div>
+        </form>
+      </div>
     </section>
   );
 }
@@ -756,6 +772,11 @@ function AuthenticatedCandidateWorkspace() {
     loadWorkspace();
   }, [loadWorkspace]);
 
+  useEffect(() => {
+    const question = takeFirstQuestion();
+    if (question) setMessageText(question);
+  }, []);
+
   // Check if there is a pending anonymous visitor session to propose associating
   useEffect(() => {
     const guest = readPendingVisitorSession();
@@ -850,6 +871,22 @@ function AuthenticatedCandidateWorkspace() {
     setError("");
     setRetryAvailable(false);
     setStatusMessage("");
+    setMessageText("");
+    setActiveConv({
+      ...activeConv,
+      messages: [
+        ...activeConv.messages,
+        {
+          id: -Date.now(),
+          role: "user",
+          content: text,
+          detected_language: null,
+          intent: null,
+          sources: null,
+          created_at: new Date().toISOString(),
+        },
+      ],
+    });
     try {
       const reply = await withFreshToken((t) =>
         apiCandidateAgentChat(t, activeConv.id, text),
@@ -863,7 +900,6 @@ function AuthenticatedCandidateWorkspace() {
           return [...fresh, ...prev];
         });
       }
-      setMessageText("");
       const [detail, list] = await Promise.all([
         withFreshToken((t) => apiGetConversation(t, activeConv.id)),
         withFreshToken((t) => apiListConversations(t)),
@@ -871,12 +907,9 @@ function AuthenticatedCandidateWorkspace() {
       setActiveConv(detail);
       setConversations(list);
     } catch (cause) {
-      if (isRetryableServiceError(cause)) {
-        setError("Le service est temporairement indisponible. Réessayez dans un instant.");
-        setRetryAvailable(true);
-      } else {
-        setError(cause instanceof Error ? cause.message : "Envoi impossible.");
-      }
+      setError(describeServiceError(cause, "Envoi impossible."));
+      setRetryAvailable(isRetryableServiceError(cause));
+      setMessageText(text);
       withFreshToken((t) => apiGetConversation(t, activeConv.id))
         .then(setActiveConv)
         .catch(() => undefined);
@@ -1182,7 +1215,7 @@ function AuthenticatedCandidateWorkspace() {
                 <div ref={threadRef} className="chat-thread" aria-live="polite" aria-busy={busy}>
                   {activeConv.messages.length === 0 ? (
                     <div className="chat-empty-state">
-                      <span className="chat-empty-icon" aria-hidden="true">✦</span>
+                      <CampusOrb className="empty-orb" />
                       <h2>Comment puis-je vous aider ?</h2>
                       <p>Demandez des informations sur les formations, les tarifs ou les conditions d’admission.</p>
                       <div className="suggestion-chips" aria-label="Exemples de questions">
@@ -1192,7 +1225,7 @@ function AuthenticatedCandidateWorkspace() {
                       </div>
                     </div>
                   ) : (
-                    activeConv.messages.map((message) => (
+                    withoutRepeatedQuestions(activeConv.messages).map((message) => (
                       <ChatMessage
                         key={message.id}
                         role={message.role}
@@ -1201,7 +1234,7 @@ function AuthenticatedCandidateWorkspace() {
                       />
                     ))
                   )}
-                  {busy ? <p className="chat-typing" role="status">SmartCampus AI prépare une réponse…</p> : null}
+                  {busy ? <ThinkingIndicator /> : null}
                 </div>
 
                 <form className="message-form chat-composer" onSubmit={handleSendMessage}>
@@ -1233,7 +1266,7 @@ function AuthenticatedCandidateWorkspace() {
               </>
             ) : (
               <div className="chat-empty-state new-chat-empty-state">
-                <span className="chat-empty-icon" aria-hidden="true">✦</span>
+                <CampusOrb className="empty-orb" />
                 <h1>Commencez une conversation</h1>
                 <p>Créez une conversation pour poser vos questions à l’assistant SmartCampus.</p>
                 <button className="primary-button" type="button" disabled={busy} onClick={handleNewConversation}>
@@ -1346,7 +1379,7 @@ export default function CandidatePage() {
 
   if (isLoading) {
     return (
-    <main className="page-shell candidate-page-shell">
+      <main className="page-shell candidate-page-shell">
         <p>Chargement…</p>
       </main>
     );
@@ -1355,9 +1388,7 @@ export default function CandidatePage() {
   return (
     <main className="page-shell candidate-page-shell">
       <div className="top-bar">
-        <Link href="/" className="back-link">
-          ← Accueil
-        </Link>
+        <BrandLink />
         {user ? (
           <span className="user-badge">
             {user.full_name} ({user.role}){" "}

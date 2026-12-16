@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+
+import { BrandLink } from "@/components/BrandLink";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 
 import {
@@ -386,9 +388,7 @@ export default function ResponsiblePage() {
   if (isLoading) {
     return (
       <main className="page-shell">
-        <Link href="/" className="back-link">
-          ← Accueil
-        </Link>
+        <BrandLink />
         <p>Chargement…</p>
       </main>
     );
@@ -397,9 +397,7 @@ export default function ResponsiblePage() {
   if (!user) {
     return (
       <main className="page-shell">
-        <Link href="/" className="back-link">
-          ← Accueil
-        </Link>
+        <BrandLink />
         <ResponsibleLoginForm />
       </main>
     );
@@ -408,9 +406,7 @@ export default function ResponsiblePage() {
   if (user.canonical_role !== "responsable") {
     return (
       <main className="page-shell">
-        <Link href="/" className="back-link">
-          ← Accueil
-        </Link>
+        <BrandLink />
         <section className="panel">
           <p className="eyebrow">Accès refusé (403)</p>
           <h1>Réservé aux responsables</h1>
@@ -434,9 +430,7 @@ export default function ResponsiblePage() {
 
   return (
     <main className="page-shell">
-      <Link href="/" className="back-link">
-        ← Accueil
-      </Link>
+      <BrandLink />
       <ResponsibleDashboard />
     </main>
   );

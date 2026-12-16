@@ -118,7 +118,9 @@ async function apiRequest<T>(
   if (accessToken) {
     headers.set("Authorization", `Bearer ${accessToken}`);
   }
-  const res = await fetch(`${apiBaseUrl}${path}`, { ...init, headers });
+  const res = await fetch(`${apiBaseUrl}${path}`, { ...init, headers }).catch(() => {
+    throw new AuthApiError("Le serveur SmartCampus ne répond pas. Réessayez dans un instant.", 0);
+  });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as
       | { detail?: unknown }
