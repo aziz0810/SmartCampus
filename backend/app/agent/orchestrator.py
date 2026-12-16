@@ -128,10 +128,39 @@ def _orientation_request_arguments(
     }
 
 
+def _plan_is_usable(plan: AgentPlan, registry: ToolRegistry | None) -> bool:
+    """True when the planner chose at least one known tool with valid arguments.
+
+    A usable plan is never replaced: it may contain mutating actions that must go
+    through the human confirmation step, and its arguments (search terms, exact
+    formation) are more precise than keyword routing.
+    """
+    if not plan.tool_calls:
+        return False
+    if registry is None:
+        return True
+    for planned in plan.tool_calls:
+        spec = registry.get(planned.tool)
+        if spec is None:
+            return False
+        try:
+            spec.args_schema.model_validate(planned.arguments)
+        except ValidationError:
+            return False
+    return True
+
+
 def _route_known_catalog_intents(
-    plan: AgentPlan, message: str, language_hint: str | None
+    plan: AgentPlan,
+    message: str,
+    language_hint: str | None,
+    registry: ToolRegistry | None = None,
 ) -> AgentPlan:
-    """Route common catalogue questions deterministically when the planner is fragile."""
+    """Route common catalogue questions deterministically when the planner is fragile.
+
+    Only used as a fallback: when the planner returned no tool call, an unknown
+    tool or invalid arguments. Otherwise the planner's plan is kept untouched.
+    """
     normalized = _normalized_intent_text(message)
     institution = None
     if _has_intent_term(normalized, ("iit",)):
@@ -173,10 +202,24 @@ def _route_known_catalog_intents(
     def call(name: str, arguments: dict[str, Any]) -> PlannedToolCall:
         return PlannedToolCall(tool=name, arguments=arguments)
 
+    def is_valid(planned: PlannedToolCall) -> bool:
+        spec = registry.get(planned.tool) if registry is not None else None
+        if spec is None:
+            return registry is None
+        try:
+            spec.args_schema.model_validate(planned.arguments)
+        except ValidationError:
+            return False
+        return True
+
     routed_calls: list[PlannedToolCall] | None = None
     intent = plan.intent
     orientation_args = _orientation_request_arguments(normalized, institution)
-    if orientation_args:
+    if _plan_is_usable(plan, registry):
+        # Trust the planner: keep its tools, arguments, intent and every call
+        # (the security guard enforces the per-turn limit itself).
+        routed_calls = list(plan.tool_calls)
+    elif orientation_args:
         routed_calls = [call("recommend_formations", orientation_args)]
         intent = "orientation"
     elif asks_all_fees:
@@ -197,6 +240,18 @@ def _route_known_catalog_intents(
             doc_args["institution"] = institution
         routed_calls = [call("search_official_documents", doc_args)]
         intent = "course_schedule"
+    elif has_fee_intent:
+        # Checked before "formation"/"licence": "frais de la formation X" is a fee question.
+        doc_args = {"question": message}
+        if institution:
+            doc_args["institution"] = institution
+        doc_args["category"] = "frais"
+        existing = [
+            item for item in plan.tool_calls
+            if item.tool in {"get_formation_tuition_fees", "search_formations"} and is_valid(item)
+        ]
+        routed_calls = existing[:2] + [call("search_official_documents", doc_args)]
+        intent = "specific_tuition_fee"
     elif asks_offerings or asks_engineering:
         search_args: dict[str, Any] = {}
         if institution:
@@ -205,20 +260,10 @@ def _route_known_catalog_intents(
             search_args["kind"] = "ingenieur"
         routed_calls = [call("search_formations", search_args)]
         intent = "catalog_search"
-    elif has_fee_intent:
-        doc_args = {"question": message}
-        if institution:
-            doc_args["institution"] = institution
-        doc_args["category"] = "frais"
-        existing = [
-            item for item in plan.tool_calls
-            if item.tool in {"get_formation_tuition_fees", "search_formations"}
-        ]
-        routed_calls = (existing + [call("search_official_documents", doc_args)])[:3]
-        intent = "specific_tuition_fee"
 
     if routed_calls is None:
-        routed_calls = plan.tool_calls[:3]
+        # Nothing to route: keep the planner's calls so the guard reports them.
+        routed_calls = list(plan.tool_calls)
 
     language = language_hint or plan.detected_language
     if not language_hint:
@@ -554,7 +599,7 @@ class AgentOrchestrator:
             messages=planner_messages, client_key=actor.actor_key
         )
         plan = self._parse_plan(plan_reply.text, language_hint=language_hint)
-        plan = _route_known_catalog_intents(plan, message, language_hint)
+        plan = _route_known_catalog_intents(plan, message, language_hint, self.registry)
 
         # Step 2: Guarded deterministic tool execution (permissions, rate limits, HITL confirmation)
         planned_pairs = [(call.tool, call.arguments) for call in plan.tool_calls]
