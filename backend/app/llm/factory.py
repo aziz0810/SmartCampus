@@ -13,6 +13,7 @@ def create_chat_service(config: Settings = settings) -> ChatService:
         config.llm_base_url,
         connect_timeout_seconds=config.llm_connect_timeout_seconds,
         request_timeout_seconds=config.llm_timeout_seconds,
+        context_tokens=config.llm_context_tokens,
     )
     return ChatService(
         provider=provider,

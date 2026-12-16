@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     llm_connect_timeout_seconds: float = Field(default=5.0, gt=0, le=30)
     llm_timeout_seconds: float = Field(default=120.0, gt=0, le=600)
     llm_max_output_tokens: int = Field(default=512, ge=1, le=2048)
+    llm_context_tokens: int = Field(default=8192, ge=2048, le=131072)
     llm_temperature: float = Field(default=0.2, ge=0, le=2)
     llm_keep_alive: str = Field(default="10m", min_length=1, max_length=32)
     llm_max_retries: int = Field(default=1, ge=0, le=1)
