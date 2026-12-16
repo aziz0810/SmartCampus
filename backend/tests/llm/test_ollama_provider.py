@@ -54,6 +54,32 @@ async def test_chat_uses_non_streaming_ollama_payload_and_disables_qwen_thinking
 
 
 @async_test
+async def test_context_window_is_sent_on_chat_and_warmup_and_covers_the_qwen3_family():
+    bodies = []
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, json={"message": {"role": "assistant", "content": "ok"}})
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    provider = OllamaChatProvider("http://ollama.test", context_tokens=8192, client=client)
+    try:
+        await provider.chat(
+            model="qwen3.5:4b",
+            messages=[{"role": "user", "content": "Bonjour"}],
+            temperature=0.2,
+            max_output_tokens=128,
+            keep_alive="10m",
+        )
+        await provider.warmup(model="qwen3.5:4b", keep_alive="10m")
+    finally:
+        await client.aclose()
+
+    assert [body["options"]["num_ctx"] for body in bodies] == [8192, 8192]
+    assert all(body["think"] is False for body in bodies)
+
+
+@async_test
 async def test_aya_request_omits_qwen_specific_think_parameter():
     seen = {}
 

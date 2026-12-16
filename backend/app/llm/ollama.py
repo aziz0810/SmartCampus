@@ -24,6 +24,7 @@ class OllamaChatProvider:
         *,
         connect_timeout_seconds: float = 5.0,
         request_timeout_seconds: float = 120.0,
+        context_tokens: int | None = None,
         client: httpx.AsyncClient | None = None,
     ) -> None:
         parsed = urlsplit(base_url)
@@ -39,6 +40,9 @@ class OllamaChatProvider:
 
         self.base_url = base_url.rstrip("/")
         self.request_timeout_seconds = request_timeout_seconds
+        # Ollama's default window (4096) is smaller than an agent prompt with tool
+        # results, which it then rejects with HTTP 400.
+        self._context_options = {"num_ctx": context_tokens} if context_tokens else {}
         self._owns_client = client is None
         self.client = client or httpx.AsyncClient(
             timeout=httpx.Timeout(
@@ -121,9 +125,10 @@ class OllamaChatProvider:
             "options": {
                 "temperature": temperature,
                 "num_predict": max_output_tokens,
+                **self._context_options,
             },
         }
-        if model.split(":", 1)[0].lower() == "qwen3":
+        if model.split(":", 1)[0].lower().startswith("qwen3"):
             # Ollama documents `think: false` on /api/chat; keep the returned
             # answer separate from private reasoning when supported by Qwen3.
             request_body["think"] = False
@@ -162,9 +167,9 @@ class OllamaChatProvider:
             "messages": [{"role": "user", "content": "Reply with OK."}],
             "stream": False,
             "keep_alive": keep_alive,
-            "options": {"temperature": 0, "num_predict": 1},
+            "options": {"temperature": 0, "num_predict": 1, **self._context_options},
         }
-        if model.split(":", 1)[0].lower() == "qwen3":
+        if model.split(":", 1)[0].lower().startswith("qwen3"):
             body["think"] = False
         await self._request_json("POST", "/api/chat", json_body=body)
 

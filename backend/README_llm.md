@@ -35,6 +35,7 @@ Copy `.env.example` to `.env` only if `.env` does not already exist. Keep
 | `LLM_CONNECT_TIMEOUT_SECONDS` | `5` | Connect timeout. |
 | `LLM_TIMEOUT_SECONDS` | `120` | Total timeout for one model call. A timeout is not retried or failed over. |
 | `LLM_MAX_OUTPUT_TOKENS` | `512` | Server-controlled output cap; hard maximum is 2048. |
+| `LLM_CONTEXT_TOKENS` | `8192` | Prompt and reply window sent to Ollama as `num_ctx`. Its own default (4096) is too small for an agent prompt with tool results. |
 | `LLM_TEMPERATURE` | `0.2` | Server-controlled sampling temperature. |
 | `LLM_KEEP_ALIVE` | `10m` | How long Ollama keeps a model loaded after use. |
 | `LLM_MAX_RETRIES` | `1` | Maximum retries for connection errors and upstream 5xx responses. |
