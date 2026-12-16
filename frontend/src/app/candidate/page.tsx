@@ -362,7 +362,9 @@ function VisitorChatPanel({
 
   useEffect(() => {
     const thread = threadRef.current;
-    if (thread) thread.scrollTo({ top: thread.scrollHeight, behavior: "smooth" });
+    if (thread && messages.length > 0) {
+      thread.scrollTo({ top: thread.scrollHeight, behavior: "smooth" });
+    }
   }, [messages, busy]);
 
   function storeSession(next: VisitorSession) {
@@ -562,7 +564,7 @@ function VisitorChatPanel({
               rows={1}
               dir="auto"
               maxLength={2000}
-              placeholder="Écrivez votre question ici…"
+              placeholder="Votre question…"
               value={content}
               onChange={(event) => setContent(event.target.value)}
               onKeyDown={(event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -741,7 +743,9 @@ function AuthenticatedCandidateWorkspace() {
 
   useEffect(() => {
     const thread = threadRef.current;
-    if (thread) thread.scrollTo({ top: thread.scrollHeight, behavior: "smooth" });
+    if (thread && activeConv?.messages.length) {
+      thread.scrollTo({ top: thread.scrollHeight, behavior: "smooth" });
+    }
   }, [activeConv?.messages, busy]);
 
   const loadWorkspace = useCallback(async () => {
