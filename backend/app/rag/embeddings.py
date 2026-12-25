@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from app.config import settings
 from app.llm.base import LLMBadResponseError, LLMTimeoutError, LLMUnavailableError
 
 
@@ -89,6 +90,7 @@ class OllamaEmbeddingProvider:
                     "model": model,
                     "input": list(batch),
                     "truncate": False,
+                    "keep_alive": settings.llm_keep_alive,
                 }
             )
             embeddings = payload.get("embeddings")

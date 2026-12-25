@@ -163,13 +163,15 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def content_logs_only_in_local_environments(self) -> "Settings":
-        if self.log_llm_content and self.app_env.lower() not in {"development", "dev", "test"}:
+        env = self.app_env.lower()
+        is_local = env in {"development", "dev", "test"}
+        if self.log_llm_content and not is_local:
             raise ValueError("LLM content logging is available only in development or test environments.")
-        if self.app_env.lower() in {"production", "prod"}:
+        if not is_local and self.jwt_secret_key is None:
+            raise ValueError("JWT_SECRET_KEY must be configured outside local development or test.")
+        if env in {"production", "prod"}:
             if self.api_access_token is None:
                 raise ValueError("API_ACCESS_TOKEN must be configured outside local development.")
-            if self.jwt_secret_key is None:
-                raise ValueError("JWT_SECRET_KEY must be configured outside local development.")
             if self.s3_access_key is None or self.s3_secret_key is None:
                 raise ValueError("S3_ACCESS_KEY and S3_SECRET_KEY must be configured outside local development.")
         return self

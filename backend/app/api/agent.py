@@ -128,6 +128,24 @@ def list_available_tools(
     ]
 
 
+@agent_router.get("/mcp/tools")
+def list_mcp_tools(
+    user: OptionalUser,
+    db: Annotated[Session, Depends(get_db)],
+    orchestrator: Annotated[AgentOrchestrator, Depends(get_agent_orchestrator)],
+) -> dict[str, object]:
+    """Expose permitted business tools in Model Context Protocol (MCP) descriptor format."""
+    actor = AgentActorContext.from_user(db, user, actor_key="mcp_discovery")
+    return {
+        "protocol": "mcp-tool-contract/v1",
+        "actor_role": actor.actor_type,
+        "tools": [
+            spec.mcp_tool_definition()
+            for spec in tools_enabled_for_actor(db, orchestrator.registry, actor)
+        ],
+    }
+
+
 @agent_router.post("/chat", response_model=AgentChatResponse)
 async def agent_chat(
     payload: AgentChatRequest,
@@ -283,8 +301,8 @@ async def candidate_conversation_agent_chat(
         conversation_id=conv.id,
         role="assistant",
         content=result.reply,
-        detected_language=result.detected_language,
-        intent=result.intent,
+        detected_language=(result.detected_language or "en")[:20],
+        intent=(result.intent or "general_chat")[:30],
         sources=result.sources or None,
     )
     conv.updated_at = datetime.now(timezone.utc)

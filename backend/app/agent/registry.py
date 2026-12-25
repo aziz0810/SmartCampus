@@ -83,6 +83,11 @@ class AgentToolSpec:
     context_aware: bool = False
     summary_builder: SummaryBuilder | None = None
     context_summary_builder: ContextSummaryBuilder | None = None
+    # MCP-compatible contract metadata (timeout, routing guidance, category)
+    timeout_seconds: float = 15.0
+    when_to_use: str = ""
+    when_not_to_use: str = ""
+    category: str = "catalog"
 
     def is_allowed_for(self, actor: AgentActorContext) -> bool:
         if actor.actor_type not in self.allowed_actors:
@@ -94,11 +99,18 @@ class AgentToolSpec:
     def schema_summary(self) -> dict[str, Any]:
         props = self.args_schema.model_json_schema().get("properties", {})
         required = self.args_schema.model_json_schema().get("required", [])
+        desc = self.description
+        if self.when_to_use:
+            desc += f" Use when: {self.when_to_use}."
+        if self.when_not_to_use:
+            desc += f" Do NOT use when: {self.when_not_to_use}."
         return {
             "name": self.name,
-            "description": self.description,
+            "description": desc,
             "mutating": self.mutating,
             "allowed_actors": sorted(self.allowed_actors),
+            "timeout_seconds": self.timeout_seconds,
+            "category": self.category,
             "parameters": {
                 k: {
                     "type": v.get("type") or [t.get("type") for t in v.get("anyOf", []) if "type" in t],
@@ -107,6 +119,27 @@ class AgentToolSpec:
                 for k, v in props.items()
             },
             "required": required,
+        }
+
+    def mcp_tool_definition(self) -> dict[str, Any]:
+        """Return a Model Context Protocol (MCP) compatible tool descriptor."""
+        desc = self.description
+        if self.when_to_use:
+            desc += f" When to use: {self.when_to_use}."
+        if self.when_not_to_use:
+            desc += f" When NOT to use: {self.when_not_to_use}."
+        return {
+            "name": self.name,
+            "description": desc,
+            "inputSchema": self.args_schema.model_json_schema(),
+            "annotations": {
+                "readOnlyHint": not self.mutating,
+                "destructiveHint": self.mutating,
+                "openWorldHint": self.name == "search_official_documents",
+                "requiresConfirmation": self.mutating,
+                "timeoutSeconds": self.timeout_seconds,
+                "category": self.category,
+            },
         }
 
 
