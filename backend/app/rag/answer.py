@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from app.config import settings
+from app.llm.context import ContextPart, assemble_context
 from app.llm.schemas import ChatTurn
 from app.llm.service import ChatService
 from app.rag.context import PassageContext, build_context
@@ -46,20 +47,31 @@ def _messages(
     question: str,
     context: PassageContext,
     history: Sequence[ChatTurn] | None,
+    *,
+    context_tokens: int = settings.llm_context_tokens,
+    output_tokens: int = settings.llm_max_output_tokens,
+    safety_tokens: int = settings.llm_context_safety_tokens,
 ) -> list[dict[str, str]]:
-    messages = [{"role": "system", "content": RAG_SYSTEM_PROMPT}]
-    if history:
-        messages.extend({"role": turn.role, "content": turn.content} for turn in history)
-
     passages_text = context.text or "(No passages were included.)"
     question_data = json.dumps(question, ensure_ascii=False)
-    messages.append(
-        {
-            "role": "user",
-            "content": f"Current question (JSON string):\n{question_data}\n\nNumbered passages (JSON source data):\n{passages_text}",
-        }
-    )
-    return messages
+    return assemble_context(
+        [
+            ContextPart("rag_prompt", ({"role": "system", "content": RAG_SYSTEM_PROMPT},)),
+            ContextPart(
+                "history",
+                tuple({"role": turn.role, "content": turn.content} for turn in (history or ())),
+                required=False,
+            ),
+            ContextPart(
+                "retrieved_passages",
+                ({"role": "user", "content": f"Numbered passages (JSON source data):\n{passages_text}"},),
+            ),
+            ContextPart("current_question", ({"role": "user", "content": f"Current question (JSON string):\n{question_data}"},)),
+        ],
+        context_tokens=context_tokens,
+        output_tokens=output_tokens,
+        safety_tokens=safety_tokens,
+    ).messages
 
 
 def _resolve_citations(

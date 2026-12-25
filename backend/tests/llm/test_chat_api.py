@@ -7,6 +7,7 @@ from pydantic import SecretStr
 from app.config import settings
 from app.llm.base import (
     LLMBadResponseError,
+    LLMContextLimitError,
     LLMRateLimitError,
     LLMTimeoutError,
     LLMUnavailableError,
@@ -125,6 +126,27 @@ def test_output_that_contains_only_thinking_is_rejected(client_factory):
     assert "private reasoning" not in response.text
 
 
+def test_required_context_overflow_is_rejected_before_provider_call(client_factory):
+    provider = FakeProvider()
+    service = ChatService(
+        provider=provider,
+        system_prompt="trusted system instructions",
+        model="qwen3:8b",
+        temperature=0.2,
+        max_output_tokens=1500,
+        keep_alive="10m",
+        context_tokens=2048,
+        context_safety_tokens=512,
+    )
+    response = client_factory(service).post(
+        "/api/v1/chat", json={"message": "Question " + "x" * 1800}
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "context_too_large"
+    assert provider.calls == []
+
+
 @pytest.mark.parametrize(
     ("provider_error", "status", "code"),
     [
@@ -132,6 +154,7 @@ def test_output_that_contains_only_thinking_is_rejected(client_factory):
         (LLMRateLimitError(), 429, "rate_limited"),
         (LLMTimeoutError(), 504, "llm_timeout"),
         (LLMBadResponseError(), 502, "llm_bad_response"),
+        (LLMContextLimitError(), 422, "context_too_large"),
     ],
 )
 def test_provider_errors_are_mapped_to_safe_contract(client_factory, provider_error, status, code):

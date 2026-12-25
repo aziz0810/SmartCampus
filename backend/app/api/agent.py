@@ -24,6 +24,7 @@ from app.config import settings
 from app.db import get_db
 from app.llm.base import (
     LLMBadResponseError,
+    LLMContextLimitError,
     LLMRateLimitError,
     LLMTimeoutError,
     LLMUnavailableError,
@@ -56,7 +57,13 @@ visitor_agent_router = APIRouter(prefix="/api/visitor-sessions", tags=["visitor 
 conversation_agent_router = APIRouter(prefix="/api/v1/conversations", tags=["conversations"])
 
 _bearer = HTTPBearer(auto_error=False)
-_LLM_ERRORS = (LLMBadResponseError, LLMRateLimitError, LLMTimeoutError, LLMUnavailableError)
+_LLM_ERRORS = (
+    LLMBadResponseError,
+    LLMContextLimitError,
+    LLMRateLimitError,
+    LLMTimeoutError,
+    LLMUnavailableError,
+)
 
 
 def get_agent_orchestrator() -> AgentOrchestrator:
