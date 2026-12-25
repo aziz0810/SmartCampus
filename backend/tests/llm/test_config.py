@@ -22,6 +22,7 @@ def test_single_model_defaults_and_secrets_are_configurable():
     assert config.llm_provider == "ollama"
     assert config.llm_model == "qwen3:8b"
     assert config.llm_max_output_tokens == 512
+    assert config.llm_context_safety_tokens == 512
     assert config.llm_timeout_seconds == 120
     assert config.api_access_token is None
 
@@ -37,12 +38,32 @@ def test_hard_token_limit_and_access_token_strength_are_enforced():
         _settings(llm_max_output_tokens=2049)
     with pytest.raises(ValidationError):
         _settings(api_access_token="weak")
+    with pytest.raises(ValidationError):
+        _settings(
+            llm_context_tokens=2048,
+            llm_max_output_tokens=1800,
+            llm_context_safety_tokens=512,
+        )
 
 
 def test_content_logging_cannot_be_enabled_outside_development_or_test():
     with pytest.raises(ValidationError):
         _settings(app_env="production", log_llm_content=True)
     assert _settings(log_llm_content=True).log_llm_content is True
+
+
+def test_frontend_origin_parses_a_strict_comma_separated_allowlist():
+    config = _settings(
+        frontend_origin=" http://localhost:3000/ , https://campus.example.edu "
+    )
+    assert config.frontend_origins == [
+        "http://localhost:3000",
+        "https://campus.example.edu",
+    ]
+
+    for invalid in ("*", "http://localhost:3000/path", "ftp://localhost:3000"):
+        with pytest.raises(ValidationError):
+            _settings(frontend_origin=invalid)
 
 
 def test_factory_loads_versioned_orientation_prompt_and_selected_model():

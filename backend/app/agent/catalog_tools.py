@@ -107,6 +107,13 @@ def _source_url(source_note: str | None) -> str | None:
     return candidate
 
 
+def _consulted_on(source_note: str | None) -> str | None:
+    if not source_note or "consulted " not in source_note:
+        return None
+    part = source_note.split("consulted ", 1)[1].split(";", 1)[0].strip()
+    return part[:10] if len(part) >= 10 and part[4] == "-" and part[7] == "-" else None
+
+
 def _decorate_formation_details(details: dict[str, Any]) -> dict[str, Any]:
     specialties = [
         specialty
@@ -117,6 +124,95 @@ def _decorate_formation_details(details: dict[str, Any]) -> dict[str, Any]:
     details["specialty_details_available"] = bool(specialties)
     details["review_required"] = _review_required(details.get("source_note"))
     return details
+
+
+def _normalize_ascii(value: str) -> str:
+    import unicodedata
+    decomposed = unicodedata.normalize("NFKD", value.casefold())
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+
+
+def _normalize_institution_code(institution: str | None) -> str | None:
+    if not institution:
+        return None
+    val = _normalize_ascii(institution).strip()
+    if not val:
+        return None
+    if "iit" in val or "sfax" in val or "institut international" in val:
+        return "iit"
+    if "isb" in val or "business" in val:
+        return "isb"
+    return val
+
+
+_ARABIC_TO_CATALOG_TOKENS: tuple[tuple[str, str], ...] = (
+    ("المعلوماتية", "informatique"),
+    ("معلوماتية", "informatique"),
+    ("تحضيري", "prepa"),
+    ("الميكانيك", "mecanique"),
+    ("المدنية", "civil"),
+    ("الصناعية", "industriel"),
+    ("هندسة", "ingenieur"),
+    ("مالية", "finance"),
+    ("محاسبة", "comptabilite"),
+    ("قانون", "droit"),
+)
+
+_STOP_TOKENS = frozenset({
+    "de", "du", "des", "en", "et", "la", "le", "les", "un", "une", "a", "au", "aux",
+    "at", "in", "of", "the", "and", "for", "with", "to",
+    "sfax", "tunisie", "tunisia", "iit", "isb", "formation", "formations",
+    "programme", "programmes", "program", "programs", "cycle",
+})
+
+
+def _fuzzy_find_formations(
+    db: Session,
+    *,
+    institution: str | None,
+    kind: str | None,
+    query: str | None,
+    enabled: set[str],
+) -> list[FormationSummary]:
+    """Accent-insensitive, multilingual token fallback when SQL ILIKE misses."""
+    inst_code = _normalize_institution_code(institution)
+    all_page = catalog_service.list_formations(
+        db, institution=inst_code, kind=kind, q=None, page=1, size=200
+    )
+    allowed = [
+        item
+        for item in all_page.items
+        if is_catalog_row_allowed(
+            enabled,
+            institution_code=item.institution.code,
+            is_demo=item.is_demo,
+        )
+    ]
+    if not query or not query.strip():
+        return allowed
+    augmented = query
+    for ar_term, fr_tok in _ARABIC_TO_CATALOG_TOKENS:
+        if ar_term in query:
+            augmented += f" {fr_tok}"
+    q_tokens = [
+        t
+        for t in _normalize_ascii(augmented).split()
+        if len(t) >= 2 and t not in _STOP_TOKENS and t.isascii()
+    ]
+    if not q_tokens:
+        return allowed
+    min_hits = len(q_tokens) if len(q_tokens) <= 2 else max(2, (len(q_tokens) * 2 + 2) // 3)
+    scored: list[tuple[int, FormationSummary]] = []
+    for item in allowed:
+        haystack = _normalize_ascii(f"{item.code} {item.name} {item.kind}")
+        hits = sum(1 for tok in q_tokens if tok in haystack)
+        if hits >= min_hits:
+            scored.append((hits, item))
+    scored.sort(key=lambda pair: (-pair[0], pair[1].id))
+    if not scored:
+        return []
+    best_hits = scored[0][0]
+    return [item for hits, item in scored if hits >= best_hits]
 
 
 def _resolve_formations(
@@ -140,9 +236,10 @@ def _resolve_formations(
         except CatalogNotFound:
             return []
 
+    inst_norm = _normalize_institution_code(institution)
     page = catalog_service.list_formations(
         db,
-        institution=institution,
+        institution=inst_norm,
         kind=None,
         q=formation_query,
         page=1,
@@ -157,6 +254,10 @@ def _resolve_formations(
             is_demo=item.is_demo,
         )
     ]
+    if not allowed_items and formation_query:
+        allowed_items = _fuzzy_find_formations(
+            db, institution=institution, kind=None, query=formation_query, enabled=enabled
+        )
     if not allowed_items:
         return []
 
@@ -204,9 +305,10 @@ def _handle_search_formations(
     db: Session, _actor: AgentActorContext, args: SearchFormationsArgs
 ) -> dict[str, Any]:
     enabled = enabled_source_keys(db)
+    inst_norm = _normalize_institution_code(args.institution)
     page = catalog_service.list_formations(
         db,
-        institution=args.institution,
+        institution=inst_norm,
         kind=args.kind,
         q=args.q,
         page=1,
@@ -221,8 +323,13 @@ def _handle_search_formations(
             is_demo=item.is_demo,
         )
     ]
+    if not summaries and args.q:
+        fuzzy = _fuzzy_find_formations(
+            db, institution=args.institution, kind=args.kind, query=args.q, enabled=enabled
+        )
+        summaries = [item.model_dump(mode="json") for item in fuzzy]
     visible_total = len(summaries)
-    items = summaries[:30]
+    items = summaries[:50]
     if not items:
         return {
             "found": False,
@@ -251,8 +358,8 @@ def _handle_search_formations(
     for item in items:
         source_row = provenance_by_id.get(item["id"])
         source_note = source_row.source_note if source_row is not None else None
-        item["source_note"] = source_note
         item["source_url"] = _source_url(source_note)
+        item["consulted_on"] = _consulted_on(source_note)
         item["review_required"] = _review_required(source_note)
         item["specialties"] = specialties_by_formation[item["id"]]
         item["specialty_details_available"] = bool(item["specialties"])
@@ -273,6 +380,7 @@ def _handle_search_formations(
                 "is_demo": i["is_demo"],
                 "review_required": i["review_required"],
                 "source_url": i["source_url"],
+                "consulted_on": i["consulted_on"],
             }
             for i in items
         ],

@@ -5,12 +5,16 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, Literal
 
+from urllib.parse import urlsplit
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.agent.config_service import enabled_source_keys
 from app.agent.registry import AgentActorContext, AgentToolSpec, ToolRegistry
 from app.config import settings
+from app.models.documents import Document
 from app.llm.base import (
     LLMBadResponseError,
     LLMRateLimitError,
@@ -54,7 +58,32 @@ class SearchOfficialDocumentsArgs(BaseModel):
     @field_validator("institution")
     @classmethod
     def normalize_institution(cls, value: str | None) -> str | None:
-        return value.strip().casefold() or None if value is not None else None
+        if value is None:
+            return None
+        val = value.strip().casefold()
+        if not val:
+            return None
+        if "iit" in val or "sfax" in val:
+            return "iit"
+        if "isb" in val or "business" in val:
+            return "isb"
+        return val
+
+
+def _parse_provenance(source_note: str | None) -> tuple[str | None, str | None]:
+    if not source_note or not source_note.startswith("Source: "):
+        return None, None
+    parts = [p.strip() for p in source_note.split(";")]
+    url = parts[0].removeprefix("Source: ").strip()
+    parsed = urlsplit(url)
+    safe_url = url if parsed.scheme == "https" and parsed.hostname and not parsed.username and not parsed.password else None
+    consulted = None
+    for part in parts[1:]:
+        if part.startswith("consulted "):
+            date_val = part.removeprefix("consulted ").strip()[:10]
+            if len(date_val) == 10 and date_val[4] == "-" and date_val[7] == "-":
+                consulted = date_val
+    return safe_url, consulted
 
 
 def _excerpt(text: str, limit: int = 360) -> str:
@@ -98,10 +127,19 @@ async def _handle_search_official_documents(
             institution_code=args.institution,
             formation_id=args.formation_id,
             category=args.category,
-            top_k=settings.rag_top_k,
+            top_k=min(settings.rag_top_k, 3),
             min_score=settings.rag_min_score,
         )
-        context = build_context(passages, max_chars=settings.rag_context_max_chars)
+        context = build_context(
+            passages, max_chars=min(settings.rag_context_max_chars, 2800)
+        )
+        doc_ids = sorted({n.passage.document_id for n in context.passages})
+        provenance_map: dict[int, tuple[str | None, str | None]] = {}
+        if doc_ids and hasattr(db, "execute"):
+            for doc_id, note in db.execute(
+                select(Document.id, Document.source_note).where(Document.id.in_(doc_ids))
+            ).all():
+                provenance_map[doc_id] = _parse_provenance(note)
     except (LLMBadResponseError, LLMRateLimitError, LLMTimeoutError, LLMUnavailableError):
         return {
             "found": False,
@@ -111,24 +149,35 @@ async def _handle_search_official_documents(
             "message": "Official document search is temporarily unavailable.",
         }
     finally:
-        db.rollback()
+        # Release the read-only DB transaction before awaiting the synthesis LLM,
+        # without ever discarding pending uncommitted writes on a shared session.
+        if not (
+            getattr(db, "new", None)
+            or getattr(db, "dirty", None)
+            or getattr(db, "deleted", None)
+        ):
+            db.rollback()
 
     source_rows: list[dict[str, Any]] = []
     passage_rows: list[dict[str, Any]] = []
     for numbered in context.passages:
         passage = numbered.passage
-        source_rows.append(
-            {
-                "type": "document_passage",
-                "id": passage.passage_id,
-                "citation": numbered.number,
-                "title": passage.title,
-                "page": passage.page_number,
-                "section": passage.section,
-                "institution": passage.institution,
-                "excerpt": _excerpt(passage.text),
-            }
-        )
+        source_url, consulted_on = provenance_map.get(passage.document_id, (None, None))
+        source_row: dict[str, Any] = {
+            "type": "document_passage",
+            "id": passage.passage_id,
+            "citation": numbered.number,
+            "title": passage.title,
+            "page": passage.page_number,
+            "section": passage.section,
+            "institution": passage.institution,
+            "excerpt": _excerpt(passage.text),
+        }
+        if source_url:
+            source_row["source_url"] = source_url
+        if consulted_on:
+            source_row["consulted_on"] = consulted_on
+        source_rows.append(source_row)
         passage_rows.append(
             {
                 "citation": numbered.number,
@@ -137,6 +186,8 @@ async def _handle_search_official_documents(
                 "section": passage.section,
                 "institution": passage.institution,
                 "score": round(passage.score, 4),
+                "source_url": source_url,
+                "consulted_on": consulted_on,
                 "text": passage.text,
             }
         )
@@ -167,5 +218,7 @@ def register_document_tools(registry: ToolRegistry) -> None:
             mutating=False,
             grounding_source=True,
             context_aware=True,
+            timeout_seconds=60.0,
+            category="rag",
         )
     )

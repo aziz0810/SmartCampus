@@ -1,5 +1,6 @@
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import AliasChoices, Field, SecretStr, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -18,7 +19,12 @@ class Settings(BaseSettings):
     app_db_user: str
     app_db_password: str
     demo_user_password: SecretStr | None = None
-    frontend_origin: str = "http://localhost:3000"
+    frontend_origin: str = Field(
+        default="http://localhost:3000",
+        min_length=1,
+        max_length=2048,
+        description="Comma-separated exact browser origins allowed by CORS.",
+    )
     visitor_session_ttl_hours: int = Field(default=24, gt=0, le=168)
     visitor_session_max_messages: int = Field(default=100, gt=0)
     visitor_memory_max_messages: int = Field(default=20, gt=0, le=100)
@@ -39,6 +45,7 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = Field(default=120.0, gt=0, le=600)
     llm_max_output_tokens: int = Field(default=512, ge=1, le=2048)
     llm_context_tokens: int = Field(default=8192, ge=2048, le=131072)
+    llm_context_safety_tokens: int = Field(default=512, ge=0, le=8192)
     llm_temperature: float = Field(default=0.2, ge=0, le=2)
     llm_keep_alive: str = Field(default="10m", min_length=1, max_length=32)
     llm_max_retries: int = Field(default=1, ge=0, le=1)
@@ -92,6 +99,42 @@ class Settings(BaseSettings):
             return None
         return value
 
+    @field_validator("frontend_origin", mode="before")
+    @classmethod
+    def validate_frontend_origins(cls, value: object) -> str:
+        if not isinstance(value, str):
+            raise ValueError("FRONTEND_ORIGIN must be a comma-separated string of exact origins.")
+        origins = [item.strip().rstrip("/") for item in value.split(",") if item.strip()]
+        if not origins:
+            raise ValueError("FRONTEND_ORIGIN must contain at least one browser origin.")
+
+        normalized: list[str] = []
+        for origin in origins:
+            parsed = urlsplit(origin)
+            try:
+                _ = parsed.port
+            except ValueError as exc:
+                raise ValueError("FRONTEND_ORIGIN contains an invalid port.") from exc
+            if (
+                parsed.scheme not in {"http", "https"}
+                or not parsed.hostname
+                or parsed.hostname == "*"
+                or parsed.username is not None
+                or parsed.password is not None
+                or parsed.path
+                or parsed.query
+                or parsed.fragment
+            ):
+                raise ValueError("FRONTEND_ORIGIN entries must be exact HTTP(S) origins without paths.")
+            if origin not in normalized:
+                normalized.append(origin)
+        return ",".join(normalized)
+
+    @property
+    def frontend_origins(self) -> list[str]:
+        """Return explicit CORS origins from the backward-compatible env field."""
+        return [origin for origin in self.frontend_origin.split(",") if origin]
+
     @field_validator("api_access_token", "llm_api_key", "jwt_secret_key", mode="before")
     @classmethod
     def normalize_optional_secrets(cls, value: object, info: ValidationInfo) -> object:
@@ -110,14 +153,25 @@ class Settings(BaseSettings):
         return self
 
     @model_validator(mode="after")
+    def context_window_leaves_room_for_input(self) -> "Settings":
+        if self.llm_context_tokens <= self.llm_max_output_tokens + self.llm_context_safety_tokens:
+            raise ValueError(
+                "LLM_CONTEXT_TOKENS must exceed LLM_MAX_OUTPUT_TOKENS plus "
+                "LLM_CONTEXT_SAFETY_TOKENS."
+            )
+        return self
+
+    @model_validator(mode="after")
     def content_logs_only_in_local_environments(self) -> "Settings":
-        if self.log_llm_content and self.app_env.lower() not in {"development", "dev", "test"}:
+        env = self.app_env.lower()
+        is_local = env in {"development", "dev", "test"}
+        if self.log_llm_content and not is_local:
             raise ValueError("LLM content logging is available only in development or test environments.")
-        if self.app_env.lower() in {"production", "prod"}:
+        if not is_local and self.jwt_secret_key is None:
+            raise ValueError("JWT_SECRET_KEY must be configured outside local development or test.")
+        if env in {"production", "prod"}:
             if self.api_access_token is None:
                 raise ValueError("API_ACCESS_TOKEN must be configured outside local development.")
-            if self.jwt_secret_key is None:
-                raise ValueError("JWT_SECRET_KEY must be configured outside local development.")
             if self.s3_access_key is None or self.s3_secret_key is None:
                 raise ValueError("S3_ACCESS_KEY and S3_SECRET_KEY must be configured outside local development.")
         return self

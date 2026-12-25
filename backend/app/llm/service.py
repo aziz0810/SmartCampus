@@ -16,6 +16,7 @@ from app.llm.base import (
     ProviderReply,
     TokenUsage,
 )
+from app.llm.context import ContextPart, assemble_context
 from app.llm.schemas import ChatTurn
 
 
@@ -37,12 +38,16 @@ class ChatService:
         concurrency_limit: int = 2,
         queue_timeout_seconds: float = 2.0,
         rate_limit_per_minute: int = 0,
+        context_tokens: int = 8192,
+        context_safety_tokens: int = 512,
     ) -> None:
         self.provider = provider
         self.system_prompt = system_prompt.strip()
         self.model = model
         self.temperature = temperature
         self.max_output_tokens = max_output_tokens
+        self.context_tokens = context_tokens
+        self.context_safety_tokens = context_safety_tokens
         self.keep_alive = keep_alive
         self.max_retries = max_retries
         self.retry_backoff_seconds = retry_backoff_seconds
@@ -62,11 +67,20 @@ class ChatService:
         if language_hint:
             # Only values from the API's Literal allowlist reach this instruction.
             system += f"\nPreferred reply language/style: {language_hint}."
-        return [
-            {"role": "system", "content": system},
-            *({"role": turn.role, "content": turn.content} for turn in history),
-            {"role": "user", "content": message},
-        ]
+        return assemble_context(
+            [
+                ContextPart("system_prompt", ({"role": "system", "content": system},)),
+                ContextPart(
+                    "history",
+                    tuple({"role": turn.role, "content": turn.content} for turn in history),
+                    required=False,
+                ),
+                ContextPart("current_question", ({"role": "user", "content": message},)),
+            ],
+            context_tokens=self.context_tokens,
+            output_tokens=self.max_output_tokens,
+            safety_tokens=self.context_safety_tokens,
+        ).messages
 
     async def chat(
         self,

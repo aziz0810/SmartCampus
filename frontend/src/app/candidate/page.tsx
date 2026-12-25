@@ -269,7 +269,6 @@ function AssistantSources({ sources }: { sources: AgentSource[] | null | undefin
                 {source.title?.trim() || source.name?.trim() || source.code?.trim() || fallbackSourceName(source)}
               </strong>
               {source.is_demo ? <small> · Données fictives de démonstration</small> : null}
-              {source.review_required ? <small> · Extraction à vérifier</small> : null}
               {(source.page !== undefined && source.page !== null) || source.section ? (
                 <span>
                   {source.page != null ? ` · p. ${source.page}` : ""}
@@ -277,11 +276,12 @@ function AssistantSources({ sources }: { sources: AgentSource[] | null | undefin
                 </span>
               ) : null}
               {source.institution && <span> · {source.institution}</span>}
+              {source.consulted_on && <span> · consulté le {source.consulted_on}</span>}
               {source.source_url ? (
                 <span>
                   {" · "}
                   <a href={source.source_url} target="_blank" rel="noreferrer">
-                    Source
+                    Source officielle
                   </a>
                 </span>
               ) : null}

@@ -26,6 +26,10 @@ class LLMRateLimitError(LLMError):
     pass
 
 
+class LLMContextLimitError(LLMError):
+    """Required context exceeded the configured model input budget."""
+
+
 @dataclass(frozen=True, slots=True)
 class TokenUsage:
     prompt_tokens: int | None = None

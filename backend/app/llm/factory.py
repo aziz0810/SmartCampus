@@ -27,4 +27,6 @@ def create_chat_service(config: Settings = settings) -> ChatService:
         concurrency_limit=config.llm_concurrency_limit,
         queue_timeout_seconds=config.llm_queue_timeout_seconds,
         rate_limit_per_minute=config.llm_rate_limit_per_minute,
+        context_tokens=config.llm_context_tokens,
+        context_safety_tokens=config.llm_context_safety_tokens,
     )
