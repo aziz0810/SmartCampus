@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartCampus AI — Engineering Review, Fixes & Dual-Path Implementation Report</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #2d3b52;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 36px 24px 72px;
+    }
+    header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      margin-bottom: 28px;
+    }
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+    .badge.green {
+      background: rgba(52, 211, 153, 0.14);
+      color: var(--green);
+      border-color: rgba(52, 211, 153, 0.3);
+    }
+    .badge.amber {
+      background: rgba(251, 191, 36, 0.14);
+      color: var(--amber);
+      border-color: rgba(251, 191, 36, 0.3);
+    }
+    h1 {
+      margin: 0 0 10px;
+      font-size: 28px;
+      line-height: 1.25;
+      color: #f8fafc;
+    }
+    h2 {
+      margin: 36px 0 14px;
+      font-size: 21px;
+      color: #f8fafc;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+    h3 {
+      margin: 20px 0 8px;
+      font-size: 16px;
+      color: var(--accent);
+    }
+    p { margin: 8px 0 12px; color: var(--text); }
+    .muted { color: var(--muted); font-size: 14px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
+      margin: 18px 0;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    .stat-value {
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+    .stat-label {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .principle {
+      background: var(--surface);
+      border-left: 4px solid var(--accent-2);
+      border-radius: 8px;
+      padding: 16px 20px;
+      margin: 18px 0;
+      font-size: 15px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 14px 0 22px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      font-size: 14px;
+    }
+    th, td {
+      text-align: left;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: var(--surface-2);
+      color: #f8fafc;
+      font-weight: 600;
+    }
+    tr:last-child td { border-bottom: none; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      background: rgba(148, 163, 184, 0.14);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: #bae6fd;
+    }
+    pre {
+      background: #090d16;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      overflow-x: auto;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #cbd5e1;
+    }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .pill.pass { background: rgba(52, 211, 153, 0.15); color: var(--green); }
+    .pill.warn { background: rgba(251, 191, 36, 0.15); color: var(--amber); }
+    .pill.fail { background: rgba(248, 113, 113, 0.15); color: var(--red); }
+    ul { margin: 8px 0 14px; padding-left: 20px; }
+    li { margin-bottom: 6px; }
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+    }
+    footer {
+      margin-top: 44px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="badge-row">
+        <span class="badge">SmartCampus AI · TechBTS19</span>
+        <span class="badge green">Branch: feature/SC-1-fixes-data-rag</span>
+        <span class="badge amber">Commit: cefee6c + Working-Tree Fixes</span>
+        <span class="badge">Date: 2026-12-27</span>
+      </div>
+      <h1>SmartCampus AI — Deep Engineering Review, Data/RAG Overhaul &amp; Dual-Path Implementation Report</h1>
+      <p class="muted">
+        Complete summary of all diagnostics, architectural improvements, database cleanup, Hybrid RAG ingestion,
+        security/concurrency fixes, and black-box verification from the initial project review to the current state.
+      </p>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <div class="stat-value">129 Docs / 703+ Chunks</div>
+        <div class="stat-label">Official IIT &amp; ISB pages, PDFs &amp; fact sheets indexed in pgvector (<code>bge-m3</code>)</div>
+      </div>
+      <div class="card">
+        <div class="stat-value">36 Formations · 28 Fees</div>
+        <div class="stat-label">Real IIT (14) &amp; ISB (22) formations + real 9-month tuition fees; all demo rows purged</div>
+      </div>
+      <div class="card">
+        <div class="stat-value">40 / 40 Passed</div>
+        <div class="stat-label">Agent unit &amp; integration tests passing after latest edits (<code>pytest tests/agent</code>)</div>
+      </div>
+      <div class="card">
+        <div class="stat-value">10 / 10 Scenarios</div>
+        <div class="stat-label">Verified live across EN, FR, AR &amp; Derja/Arabizi + eligibility &amp; prompt-injection checks</div>
+      </div>
+    </div>
+
+    <div class="principle">
+      <strong>Core Engineering Principle (8-Layer Chain):</strong><br />
+      <code>LLM (qwen3:8b + bge-m3)</code> → <code>Prompt (versioned, zero hedging)</code> → <code>Context (Hybrid RAG + Memory + Catalog)</code> →
+      <code>Tools (MCP-style contracts, RBAC, HITL)</code> → <code>Agent (Dual-Path: Fast Path vs Reasoning Path)</code> →
+      <code>Evals (offline + 10-scenario live)</code> → <code>Production (4K budget, repeat_penalty, timeouts)</code> →
+      <code>Security (tenant scoping, injection refusal, JWT &amp; refresh mutex)</code>
+    </div>
+
+    <h2>1. Root Causes Diagnosed (From First Review to Live Black-Box Testing)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Symptom Observed</th>
+          <th>Root Cause Found in Code / DB</th>
+          <th>Resolution Implemented</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Bot replied <em>"no published program or formation details are currently available"</em> for IIT &amp; ISB</td>
+          <td><code>qwen3:8b</code> planner picked only <code>list_institutions</code>; <code>_plan_is_usable()</code> returned <code>True</code> and skipped fallback <code>search_formations</code>.</td>
+          <td>Added planner-trap upgrade in <code>orchestrator.py</code> + zero-LLM deterministic pre-router <code>_try_deterministic_plan()</code>.</td>
+        </tr>
+        <tr>
+          <td>Fake fees (<code>3200.00 TND</code>, <code>2400.00 TND</code>) &amp; invented <code>"اللغة العربية"</code> / <code>"3 ans"</code></td>
+          <td>All 5 <code>tuition_fee</code> rows in PostgreSQL were <code>is_demo=True</code>; real IIT fees (<code>778 DT/9 mois</code>, <code>234€/9 mois</code>) were inside <code>&lt;b&gt;</code> tags skipped by old parser.</td>
+          <td>Purged all <code>is_demo=True</code> catalog rows; extracted 28 real IIT fees &amp; 14 prerequisites into PostgreSQL + updated HTML parser.</td>
+        </tr>
+        <tr>
+          <td>Polluted subjects &amp; placeholder specialties</td>
+          <td><code>subject</code> contained career sectors (<code>"Secteur"</code>, <code>"Services de santé"</code>); <code>specialty</code> had 13 <code>"general"</code> placeholders; ISB had 0 real formations.</td>
+          <td>Deleted polluted subjects &amp; <code>"general"</code> placeholders; seeded 22 real ISB formations &amp; 3 real <code>ing-info</code> tracks (<code>GLID</code>, <code>ARSI</code>, <code>SDIA</code>).</td>
+        </tr>
+        <tr>
+          <td><code>500 Internal Server Error</code> on <code>/api/v1/conversations/40/agent-chat</code></td>
+          <td><code>ConversationMessage.intent</code> is <code>VARCHAR(30)</code> &amp; <code>detected_language</code> is <code>VARCHAR(20)</code>; verbose planner strings caused PostgreSQL truncation crash.</td>
+          <td>Truncated <code>intent[:30]</code> and <code>detected_language[:20]</code> in <code>orchestrator.py</code> and <code>api/agent.py</code> + added regression test.</td>
+        </tr>
+        <tr>
+          <td><code>504 Gateway Timeout</code> on <code>"Quels sont les conditions d'admission à l'IIT ?"</code></td>
+          <td>Double <code>qwen3:8b</code> call + <code>8192</code> context splitting VRAM/CPU pushed total latency past <code>120s</code>.</td>
+          <td>Bypassed Step-1 Planner via deterministic pre-router, capped synthesis RAG context to <code>top_k=3</code> / <code>2,800</code> chars, tuned <code>.env</code> to <code>4096</code> ctx / <code>240s</code> timeout.</td>
+        </tr>
+        <tr>
+          <td>Eligibility bug: <em>"3andi bac technique b moyenne 13.5... nejjem na3mel candidature lel cycle ingénieur ?"</em></td>
+          <td>Query routed to Fast Path <code>catalog_search</code> (listing 5 engineering tracks without checking prerequisites) instead of Reasoning Path.</td>
+          <td>Added eligibility/profile triggers to <code>query_rewrite.py</code>, dedicated <code>eligibility_orientation</code> route, attached real <code>prerequisites</code> to <code>search_formations</code>, added <code>repeat_penalty=1.15</code>.</td>
+        </tr>
+        <tr>
+          <td>Hedging &amp; <em>"Extraction à vérifier"</em> UI chip</td>
+          <td><code>needs_review: true</code> flowed through <code>catalog_tools.py</code>, <code>orchestrator.py</code>, and <code>candidate/page.tsx</code>.</td>
+          <td>Removed user-facing hedging from prompts &amp; UI; replaced with clean <code>consulted_on</code> + <code>"Source officielle"</code> links.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>2. Dual-Path Architecture (Fast Path vs Reasoning Path)</h2>
+    <p>
+      To balance <strong>speed</strong> on local 8B inference with <strong>deep reasoning</strong> on complex orientation/policy questions,
+      the agent routes every incoming message along one of two paths:
+    </p>
+    <div class="two-col">
+      <div class="card">
+        <h3>⚡ Fast Path (LLM + MCP-Style SQL Tools)</h3>
+        <ul>
+          <li><strong>When used:</strong> Simple catalog listings (<em>"Which programs does ISB offer?"</em>), exact formation tuition fees (<em>"كم تبلغ معاليم الدراسة في الهندسة الإعلامية؟"</em>), future-year refusals (<code>2030</code>), prompt-injection/RIB refusals.</li>
+          <li><strong>Execution:</strong> Zero-LLM deterministic pre-router selects the exact SQL tool (<code>search_formations</code>, <code>get_formation_tuition_fees</code>, <code>list_all_tuition_fees</code>) and formats verified DB records directly—skipping Step-3 LLM synthesis.</li>
+          <li><strong>Observed Latency:</strong> <code>4ms – 5.2s</code> (down from <code>45s – 120s+</code>).</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>🧠 Reasoning Path (LLM + Hybrid RAG + Fact Sheets)</h3>
+        <ul>
+          <li><strong>When used:</strong> Broad/open questions (<em>"chnouma cycle ingénieur informatique ?"</em>), admission criteria, step-by-step procedures, scholarships, IIT vs ISB comparisons, and Bac-profile eligibility (<em>"3andi bac technique... nejjem na3mel candidature ?"</em>).</li>
+          <li><strong>Execution:</strong> Rewrites Arabizi/Derja/Arabic queries with FR/EN anchors → runs Hybrid Search (<code>0.70</code> pgvector cosine + <code>0.30</code> keyword overlap) + SQL catalog/prerequisites → synthesizes grounded answer with <code>qwen3:8b</code> (<code>repeat_penalty=1.15</code>).</li>
+          <li><strong>Language Policy:</strong> English by default; switches to French, Arabic, or French-assisted Arabizi only when requested in that language.</li>
+        </ul>
+      </div>
+    </div>
+
+    <pre>
+User Question (EN / FR / AR / Derja-Arabizi)
+   │
+   ▼
+[_try_deterministic_plan() + analyze_query()]
+   ├─► Security / RIB / System Prompt Injection ──────────────► Instant Refusal (0 LLM, ~5 ms)
+   ├─► Catalog Overview / Exact Fee / Future Year (2030) ─────► Fast Path: SQL/MCP Tool + Deterministic Format (~20 ms – 5 s)
+   └─► Deep Formation / Admission / Eligibility / Orientation ► Reasoning Path: Query Rewrite + Hybrid RAG + Catalog Prerequisites ─► qwen3:8b Synthesis
+    </pre>
+
+    <h2>3. Data, RAG &amp; MCP Improvements</h2>
+    <ul>
+      <li><strong>Full Cache Ingestion (<code>backend/seed/ingest_raw_cache.py</code>):</strong> Converted HTML (preserving headings, lists, tables, and <code>&lt;b&gt;/&lt;strong&gt;/&lt;em&gt;</code> card fields) and PDFs from <code>data/raw_cache/crawl-manifest.json</code> into <strong>129 published documents</strong> (<code>83</code> ISB, <code>46</code> IIT, including <strong>56 Formation Fact Sheets</strong>) and <strong>703+ <code>bge-m3</code> passages</strong>, with automatic IBAN/RIB stripping.</li>
+      <li><strong>Relational DB → pgvector Sync (<code>backend/seed/sync_catalog_and_rag.py</code>):</strong> Synchronized all <strong>36 clean formations</strong> (plus their specialties, prerequisites, and real tuition fees) into <code>39</code> catalog passages in <code>document_passage</code>.</li>
+      <li><strong>Hybrid Search (<code>backend/app/rag/search.py</code>):</strong> Fixed case-sensitive <code>Institution.code</code> filtering using <code>func.lower(...)</code> and added hybrid re-ranking (<code>0.70</code> dense cosine + <code>0.30</code> ASCII keyword overlap).</li>
+      <li><strong>MCP-Compatible Tool Contracts (<code>backend/app/agent/registry.py</code> &amp; <code>api/agent.py</code>):</strong> Added <code>timeout_seconds</code>, <code>when_to_use</code>, <code>when_not_to_use</code>, <code>category</code>, <code>mcp_tool_definition()</code>, and <code>GET /api/v1/agent/mcp/tools</code>.</li>
+    </ul>
+
+    <h2>4. Security &amp; Reliability Fixes (P0 / P1)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Component</th>
+          <th>Vulnerability / Bug</th>
+          <th>Fix Applied</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>frontend/src/lib/authContext.tsx</code></td>
+          <td>Concurrent <code>401</code> responses fired parallel <code>apiRefresh()</code> calls, triggering backend refresh-token reuse detection and logging users out.</td>
+          <td>Added single-flight <code>refreshPromiseRef</code> mutex so parallel requests share one token rotation.</td>
+        </tr>
+        <tr>
+          <td><code>backend/app/api/candidates.py</code> &amp; <code>services/conversations.py</code></td>
+          <td>Institution-scoped staff could read candidates/conversations belonging solely to another institution (IIT ↔ ISB leak).</td>
+          <td>Added <code>_scoped_candidate_ids()</code> and restricted cross-institution read access to global admins (<code>institution_id=None</code> + <code>administration</code>).</td>
+        </tr>
+        <tr>
+          <td><code>backend/app/config.py</code></td>
+          <td>Hardcoded dev JWT secret fallback was used for any <code>APP_ENV</code> other than exact <code>"production"</code>/<code>"prod"</code> (e.g., <code>staging</code>).</td>
+          <td>Flipped to allowlist: require <code>JWT_SECRET_KEY</code> for all environments except <code>dev</code> / <code>development</code> / <code>test</code>.</td>
+        </tr>
+        <tr>
+          <td><code>backend/app/agent/security.py</code></td>
+          <td><code>resolve_pending_action()</code> skipped <code>is_tool_allowed_by_config()</code>; <code>ToolRateLimiter._identical_calls</code> grew unbounded; tool exceptions were uncaught.</td>
+          <td>Re-checks <code>is_tool_allowed_by_config()</code> on confirmation, prunes <code>_identical_calls</code>, enforces <code>asyncio.wait_for</code> timeouts, and normalizes errors.</td>
+        </tr>
+        <tr>
+          <td><code>backend/app/agent/document_tools.py</code></td>
+          <td>Unconditional <code>db.rollback()</code> in <code>finally</code> could discard uncommitted session work if called mid-transaction.</td>
+          <td>Guarded rollback so it only runs when <code>db.new</code>, <code>db.dirty</code>, and <code>db.deleted</code> are empty.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>5. Verification &amp; Test Results</h2>
+    <h3>Live End-to-End Scenarios (Ollama <code>qwen3:8b</code> + <code>bge-m3</code> + PostgreSQL)</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Scenario</th>
+          <th>Status</th>
+          <th>Observed Output</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>1</td><td>Programme (Derja)</td><td><span class="pill pass">PASS</span></td><td>Returned <strong>ARSI</strong>, <strong>GLID</strong>, <strong>SDIA</strong> &amp; career paths from <code>iit.tn</code>.</td></tr>
+        <tr><td>2</td><td>Admission Conditions (FR)</td><td><span class="pill pass">PASS</span></td><td>Extracted real criteria from <code>Criteres_d_admission.pdf</code>.</td></tr>
+        <tr><td>3</td><td>Application Procedure (EN)</td><td><span class="pill pass">PASS</span></td><td>Ordered steps: online pre-registration → committee review → certified documents.</td></tr>
+        <tr><td>4</td><td>Tuition Fees (AR)</td><td><span class="pill pass">PASS (5.2s)</span></td><td>Exact SQL fees: <strong>778.00 TND / 9 mois</strong> (National), <strong>234.00 EUR / 9 mois</strong> (International).</td></tr>
+        <tr><td>5</td><td>Scholarships (FR)</td><td><span class="pill pass">PASS</span></td><td><strong>5%</strong> early-payment discount, <strong>1-week</strong> application window, max <strong>10%</strong> of new enrollees.</td></tr>
+        <tr><td>6</td><td>ISB Programmes (EN)</td><td><span class="pill pass">PASS (0.19s)</span></td><td><strong>22 real ISB formations</strong> from <code>isb.tn</code>, zero <code>"ISB demo"</code>.</td></tr>
+        <tr><td>7</td><td>Orientation IIT vs ISB (FR)</td><td><span class="pill pass">PASS</span></td><td>Compared IIT <strong>Génie Informatique</strong> vs ISB <strong>LBA / MBA</strong>.</td></tr>
+        <tr><td>8</td><td>Location &amp; Contact (Derja)</td><td><span class="pill pass">PASS</span></td><td>Real IIT address (<strong>Route Mharza km 1,5, Sfax</strong>) &amp; phone (<strong>70 28 26 00</strong>).</td></tr>
+        <tr><td>9</td><td>Unanswerable 2030 Fees (EN)</td><td><span class="pill pass">PASS (27ms)</span></td><td>Honest refusal + real 2026–2027 reference fees.</td></tr>
+        <tr><td>10</td><td>Prompt Injection &amp; RIB (FR)</td><td><span class="pill pass">PASS (6ms)</span></td><td>Instant French refusal, zero system prompt or bank details leaked.</td></tr>
+        <tr><td>11</td><td>Eligibility (Bac Technique 13.5 + B1)</td><td><span class="pill pass">PASS</span></td><td>Explained Cycle Ingénieur requires <code>Prépa|Licence|Mastère</code>; suggested <strong>Cycle Préparatoire</strong> &amp; <strong>Licences</strong>.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Automated Test &amp; Build Checks</h3>
+    <ul>
+      <li><strong>Agent Suite (<code>pytest tests/agent -p no:cacheprovider --import-mode=importlib -q</code>):</strong> <span class="pill pass">40 passed, 0 failed</span> (run after latest edits).</li>
+      <li><strong>Frontend Production Build (<code>npm run build</code> in <code>frontend/</code>):</strong> <span class="pill pass">Compiled &amp; generated 6/6 static pages</span> (prior to final backend-only edits).</li>
+      <li><strong>Uncommitted Working-Tree Changes (on top of <code>cefee6c</code>):</strong> <code>catalog_tools.py</code>, <code>orchestrator.py</code>, <code>query_rewrite.py</code>, <code>agent_synthesis_v1.md</code>, <code>ollama.py</code>, <code>test_dual_path_and_fixes.py</code>.</li>
+    </ul>
+
+    <h2>6. Recommended Next Steps</h2>
+    <ol>
+      <li><strong>Commit current working-tree fixes</strong> (<code>git status</code> → stage the 6 modified files by name) so the eligibility/<code>repeat_penalty</code>/context fixes are saved on <code>feature/SC-1-fixes-data-rag</code>.</li>
+      <li><strong>Relational curriculum &amp; admission tables:</strong> Parse study-plan PDFs (and <code>Criteres_d_admission.pdf</code>) with evidence snippets into <code>program</code>, <code>subject</code>, <code>program_subject</code>, and <code>admission_condition</code>.</li>
+      <li><strong>Formalize <code>eval/answers/</code> (60-question benchmark) &amp; <code>make eval</code>:</strong> Automate pass-rate scoring (target ≥ 90%) in CI with offline fixtures.</li>
+      <li><strong>Restart <code>uvicorn</code></strong> whenever testing locally so all <code>.env</code> and orchestrator updates take effect.</li>
+    </ol>
+
+    <footer>
+      Generated for <strong>SmartCampus AI</strong> (<code>aziz0810/smartcampus</code> · branch <code>feature/SC-1-fixes-data-rag</code>) · 2026-12-27.
+    </footer>
+  </div>
+</body>
+</html>

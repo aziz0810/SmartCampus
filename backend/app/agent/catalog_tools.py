@@ -11,7 +11,14 @@ from sqlalchemy.orm import Session
 
 from app.agent.config_service import enabled_source_keys, is_catalog_row_allowed
 from app.agent.registry import AgentActorContext, AgentToolSpec, ToolRegistry
-from app.models.catalog import ADMISSION_ROUTES, Formation, Institution, Specialty, TuitionFee
+from app.models.catalog import (
+    ADMISSION_ROUTES,
+    Formation,
+    FormationPrerequisite,
+    Institution,
+    Specialty,
+    TuitionFee,
+)
 from app.schemas.catalog import ACADEMIC_YEAR_PATTERN, InstitutionOut
 from app.services import catalog as catalog_service
 from app.services.catalog import CatalogNotFound
@@ -355,6 +362,17 @@ def _handle_search_formations(
             specialties_by_formation[formation_id].append(
                 {"id": specialty_id, "code": code, "name": name}
             )
+    prereqs_by_formation: dict[int, list[str]] = {item_id: [] for item_id in item_ids}
+    prereq_rows = db.execute(
+        select(FormationPrerequisite.formation_id, FormationPrerequisite.description)
+        .where(
+            FormationPrerequisite.formation_id.in_(item_ids),
+            FormationPrerequisite.is_demo.is_(False),
+        )
+    ).all()
+    for formation_id, prereq_desc in prereq_rows:
+        prereqs_by_formation[formation_id].append(prereq_desc)
+
     for item in items:
         source_row = provenance_by_id.get(item["id"])
         source_note = source_row.source_note if source_row is not None else None
@@ -363,6 +381,7 @@ def _handle_search_formations(
         item["review_required"] = _review_required(source_note)
         item["specialties"] = specialties_by_formation[item["id"]]
         item["specialty_details_available"] = bool(item["specialties"])
+        item["prerequisites"] = prereqs_by_formation[item["id"]]
     return {
         "found": True,
         "count": len(items),

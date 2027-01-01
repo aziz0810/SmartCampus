@@ -259,20 +259,21 @@ def analyze_query(message: str) -> QueryAnalysis:
         "carriere", "career", "metier", "metiers", "matiere", "matieres", "module", "modules",
         "curriculum", "admission", "condition", "conditions", "procedure", "dossier", "bourse",
         "scholarship", "reglement", "calendrier", "contact", "difference", "compare", "comparer",
-        "pourquoi", "comment", "explain", "details", "detail", "describe", "about",
+        "pourquoi", "comment", "explain", "details", "detail", "describe",
         "kifech", "3lech", "علاش", "كيفاش", "شنوة", "شنومة",
+        # Eligibility, profile, conditional & orientation reasoning triggers
+        "nejjem", "najem", "chnajem", "chnejem", "naamel", "candidature", "postuler",
+        "eligible", "eligibilite", "accepter", "accepte", "moyenne", "bac", "technique",
+        "niveau", "b1", "b2", "options", "alternatives", "o5ra", "okhra", "autre", "autres",
+        "ken", "si", "est ce que", "puis je", "can i", "am i", "should i",
     )
     mentions_offering = has_term(norm, offering_terms) or kind is not None
-    # Broad overview: asks for list of formations/programs without asking for one specific track's deep details
     specific_domain = any(has_term(norm, terms) for _, terms in _DOMAIN_LABELS)
-    is_catalog_overview = mentions_offering and not specific_domain and not has_term(
-        norm,
-        ("objectif", "objectifs", "debouche", "debouches", "matiere", "matieres", "module", "modules",
-         "condition", "conditions", "admission", "procedure", "bourse", "reglement", "calendrier"),
-    )
-    is_reasoning = is_comparison or (
-        not is_catalog_overview and (specific_domain or has_term(norm, deep_terms))
-    )
+    has_deep = has_term(norm, deep_terms)
+    # Fast-path catalog overview ONLY for simple "list formations/programs" queries
+    # with zero eligibility, profile, comparison, or reasoning signals.
+    is_catalog_overview = mentions_offering and not specific_domain and not has_deep
+    is_reasoning = is_comparison or specific_domain or has_deep
     rewritten = rewrite_for_retrieval(message, norm)
     path = "reasoning" if is_reasoning else "fast"
     return QueryAnalysis(

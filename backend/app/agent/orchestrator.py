@@ -575,13 +575,28 @@ def _build_synthesis_messages(
             # prevents duplicating large source lists inside the 8K LLM window.
             out.pop("sources", None)
             if isinstance(out.get("formations"), list):
+                many = len(out["formations"]) >= 10
                 out["formations"] = [
                     {
-                        k: v
+                        k: (
+                            [s.get("name", "").split(" – ")[0] for s in v]
+                            if k == "specialties" and isinstance(v, list)
+                            else v
+                        )
                         for k, v in f.items()
-                        if k in {"id", "name", "kind", "institution", "specialties", "source_url"}
+                        if k in {"name", "kind", "prerequisites"}
+                        or (not many and k in {"institution", "specialties", "source_url"})
                     }
-                    for f in out["formations"][:50]
+                    for f in out["formations"][:15]
+                ]
+            if isinstance(out.get("passages"), list):
+                # Keep synthesis context lean for local 4K window
+                cap = 600 if len(executions) > 1 else 900
+                out["passages"] = [
+                    {k: (v[:cap] if k == "text" and isinstance(v, str) else v) for k, v in p.items() if k in {"citation", "title", "text"}}
+                    if isinstance(p, dict)
+                    else p
+                    for p in out["passages"][:2]
                 ]
         serialized_results.append(
             {
@@ -814,7 +829,32 @@ def _try_deterministic_plan(
             ],
         ), None
 
-    # 7. Broad catalog overview (Fast Path: 0 LLM calls!)
+    # 7. Eligibility / profile-based orientation reasoning (e.g. "3andi bac technique b moyenne 13.5...")
+    if _has_intent_term(
+        normalized,
+        ("nejjem", "najem", "chnajem", "chnejem", "candidature", "postuler", "eligible",
+         "moyenne", "options", "o5ra", "okhra", "puis je", "can i", "am i"),
+    ) and _has_intent_term(normalized, ("bac", "prepa", "licence", "master", "ingenieur", "niveau", "diplome")):
+        return AgentPlan(
+            detected_language=lang,
+            intent="eligibility_orientation",
+            tool_calls=[
+                PlannedToolCall(
+                    tool="search_formations",
+                    arguments={"institution": inst} if inst else {},
+                ),
+                PlannedToolCall(
+                    tool="search_official_documents",
+                    arguments={
+                        "question": "conditions admission criteres bac prepa licence cycle ingenieur " + analysis.rewritten_query,
+                        "category": "admission",
+                        **({"institution": inst} if inst else {}),
+                    },
+                ),
+            ],
+        ), None
+
+    # 8. Broad catalog overview (Fast Path: 0 LLM calls!)
     if analysis.is_catalog_overview and not analysis.is_reasoning_query:
         s_args: dict[str, Any] = {}
         if inst:

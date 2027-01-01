@@ -125,6 +125,7 @@ class OllamaChatProvider:
             "options": {
                 "temperature": temperature,
                 "num_predict": max_output_tokens,
+                "repeat_penalty": 1.15,
                 **self._context_options,
             },
         }
