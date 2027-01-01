@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import math
+import re
+import unicodedata
 from collections.abc import Sequence
 
-from sqlalchemy import exists, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -70,7 +72,7 @@ def _eligible_passages(
         )
     )
     if institution_code is not None:
-        statement = statement.where(Institution.code == institution_code)
+        statement = statement.where(func.lower(Institution.code) == institution_code.strip().casefold())
     if formation_id is not None:
         statement = statement.where(Document.formation_id == formation_id)
     if category is not None:
@@ -169,27 +171,55 @@ async def search_passages(
         )
     )
     if institution_code is not None:
-        statement = statement.where(Institution.code == institution_code)
+        statement = statement.where(func.lower(Institution.code) == institution_code.strip().casefold())
     if formation_id is not None:
         statement = statement.where(Document.formation_id == formation_id)
     if category is not None:
         statement = statement.where(Document.category == category)
 
     rows = session.execute(
-        statement.order_by(cosine_distance.asc(), DocumentPassage.id.asc()).limit(selected_top_k)
+        statement.order_by(cosine_distance.asc(), DocumentPassage.id.asc()).limit(max(selected_top_k * 4, 20))
     ).all()
-    return [
-        RetrievedPassage(
-            passage_id=row[0],
-            document_id=row[1],
-            version_id=row[2],
-            title=row[3],
-            category=row[4],
-            institution=row[5],
-            page_number=row[6],
-            section=row[7],
-            text=row[8],
-            score=float(row[9]),
+
+    # Hybrid re-ranking: combine pgvector cosine similarity with exact ASCII keyword
+    # overlap on title + section + text so specific track names rank #1.
+    def _kw_tokens(val: str) -> set[str]:
+        decomposed = unicodedata.normalize("NFKD", val.casefold())
+        plain = "".join(c for c in decomposed if not unicodedata.combining(c))
+        return {
+            t for t in re.split(r"[^a-z0-9]+", plain)
+            if len(t) >= 3 and t not in {
+                "les", "des", "pour", "avec", "dans", "une", "est", "qui", "sur", "par",
+                "the", "and", "for", "with", "what", "are", "from", "iit", "isb", "sfax",
+            }
+        }
+
+    q_kw = _kw_tokens(normalized_query)
+    scored_passages: list[tuple[float, RetrievedPassage]] = []
+    for row in rows:
+        dense_score = float(row[9])
+        if q_kw:
+            doc_kw = _kw_tokens(f"{row[3]} {row[7] or ''} {row[8][:400]}")
+            kw_overlap = len(q_kw & doc_kw) / len(q_kw)
+        else:
+            kw_overlap = 0.0
+        hybrid_score = 0.70 * dense_score + 0.30 * kw_overlap
+        scored_passages.append(
+            (
+                hybrid_score,
+                RetrievedPassage(
+                    passage_id=row[0],
+                    document_id=row[1],
+                    version_id=row[2],
+                    title=row[3],
+                    category=row[4],
+                    institution=row[5],
+                    page_number=row[6],
+                    section=row[7],
+                    text=row[8],
+                    score=dense_score,
+                ),
+            )
         )
-        for row in rows
-    ]
+    scored_passages.sort(key=lambda item: (-item[0], item[1].passage_id))
+    return [passage for _, passage in scored_passages[:selected_top_k]]

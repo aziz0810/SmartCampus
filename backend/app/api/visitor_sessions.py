@@ -11,6 +11,7 @@ from app.config import settings
 from app.db import get_db
 from app.llm.base import (
     LLMBadResponseError,
+    LLMContextLimitError,
     LLMRateLimitError,
     LLMTimeoutError,
     LLMUnavailableError,
@@ -44,7 +45,13 @@ _SESSION_ERRORS = (
     InvalidVisitorToken,
     VisitorMessageLimitReached,
 )
-_LLM_ERRORS = (LLMBadResponseError, LLMRateLimitError, LLMTimeoutError, LLMUnavailableError)
+_LLM_ERRORS = (
+    LLMBadResponseError,
+    LLMContextLimitError,
+    LLMRateLimitError,
+    LLMTimeoutError,
+    LLMUnavailableError,
+)
 
 router = APIRouter(prefix="/api/visitor-sessions", tags=["visitor sessions"])
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -175,13 +182,13 @@ async def chat_in_session(
     except _SESSION_ERRORS as exc:
         _raise_session_error(exc)
 
-    messages = service.build_messages(
-        message=payload.message,
-        history=history,
-        language_hint=payload.language_hint,
-    )
     started = time.perf_counter()
     try:
+        messages = service.build_messages(
+            message=payload.message,
+            history=history,
+            language_hint=payload.language_hint,
+        )
         result = await service.chat(messages=messages, client_key=f"visitor:{session_id}")
     except _LLM_ERRORS as exc:
         error = _error_for_llm_exception(exc)

@@ -210,8 +210,11 @@ def _responsible_can_read_candidate_conversation(
     perms = effective_staff_permissions(db, staff)
     if not perms:
         return False
-    if "administration" in perms or staff.institution_id is None:
+    # Only global admins (no institution scope) may read conversations across institutions.
+    if staff.institution_id is None and "administration" in perms:
         return True
+    if staff.institution_id is None:
+        return False
     # Scoped staff may read conversations of candidates with an application in their institution
     has_prereq = db.scalar(
         select(Preregistration.id)

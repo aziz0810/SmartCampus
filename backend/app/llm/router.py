@@ -13,6 +13,7 @@ from fastapi.routing import APIRoute
 from app.config import settings
 from app.llm.base import (
     LLMBadResponseError,
+    LLMContextLimitError,
     LLMRateLimitError,
     LLMTimeoutError,
     LLMUnavailableError,
@@ -104,6 +105,12 @@ def _require_api_access(request: Request) -> None:
 
 
 def _error_for_llm_exception(error: Exception) -> ChatAPIError:
+    if isinstance(error, LLMContextLimitError):
+        return ChatAPIError(
+            422,
+            "context_too_large",
+            "There is more information than I can use in one answer. Try a narrower question.",
+        )
     if isinstance(error, LLMTimeoutError):
         return ChatAPIError(504, "llm_timeout", "The language model request timed out.")
     if isinstance(error, LLMRateLimitError):
@@ -145,16 +152,22 @@ async def chat(
     _: Annotated[None, Depends(_require_api_access)],
 ) -> ChatResponse:
     request_id = request.state.request_id
-    messages = service.build_messages(
-        message=payload.message,
-        history=payload.history,
-        language_hint=payload.language_hint,
-    )
     started = time.perf_counter()
     client_key = request.client.host if request.client else "unknown"
     try:
+        messages = service.build_messages(
+            message=payload.message,
+            history=payload.history,
+            language_hint=payload.language_hint,
+        )
         result = await service.chat(messages=messages, client_key=client_key)
-    except (LLMBadResponseError, LLMRateLimitError, LLMTimeoutError, LLMUnavailableError) as exc:
+    except (
+        LLMBadResponseError,
+        LLMContextLimitError,
+        LLMRateLimitError,
+        LLMTimeoutError,
+        LLMUnavailableError,
+    ) as exc:
         error = _error_for_llm_exception(exc)
         elapsed_ms = round((time.perf_counter() - started) * 1000)
         _write_event({

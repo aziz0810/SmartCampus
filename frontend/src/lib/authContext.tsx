@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -49,6 +50,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refreshToken: null,
   });
   const [isLoading, setIsLoading] = useState(true);
+  // Single-flight refresh mutex: concurrent 401s share one rotation call so
+  // backend reuse detection never falsely revokes the active session.
+  const refreshPromiseRef = useRef<Promise<string> | null>(null);
 
   const persist = useCallback((next: AuthState) => {
     setState(next);
@@ -155,13 +159,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           state.refreshToken
         ) {
           try {
-            const refreshed = await apiRefresh(state.refreshToken);
-            persist({
-              user: refreshed.user,
-              accessToken: refreshed.access_token,
-              refreshToken: refreshed.refresh_token,
-            });
-            return await fn(refreshed.access_token);
+            if (!refreshPromiseRef.current) {
+              const rt = state.refreshToken;
+              refreshPromiseRef.current = apiRefresh(rt)
+                .then((refreshed) => {
+                  persist({
+                    user: refreshed.user,
+                    accessToken: refreshed.access_token,
+                    refreshToken: refreshed.refresh_token,
+                  });
+                  return refreshed.access_token;
+                })
+                .finally(() => {
+                  refreshPromiseRef.current = null;
+                });
+            }
+            const nextToken = await refreshPromiseRef.current;
+            return await fn(nextToken);
           } catch {
             persist({ user: null, accessToken: null, refreshToken: null });
             throw err;

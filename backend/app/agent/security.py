@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import inspect
 import json
 import time
@@ -86,6 +87,13 @@ class ToolRateLimiter:
                         q.popleft()
                     if not q:
                         del self._all_calls[k]
+            if len(self._identical_calls) > 4096:
+                for k in list(self._identical_calls):
+                    q = self._identical_calls[k]
+                    while q and q[0] <= cutoff:
+                        q.popleft()
+                    if not q:
+                        del self._identical_calls[k]
 
             actor_events = self._all_calls.setdefault(actor_key, deque())
             while actor_events and actor_events[0] <= cutoff:
@@ -228,14 +236,33 @@ class AgentSecurityGuard:
                 )
                 continue
 
-            # 6. Execute read-only tool
-            output = (
-                spec.handler(db, actor, parsed_args, runtime_context or {})
-                if spec.context_aware
-                else spec.handler(db, actor, parsed_args)
-            )
-            if inspect.isawaitable(output):
-                output = await output
+            # 6. Execute read-only tool with timeout & normalized error envelope
+            try:
+                output = (
+                    spec.handler(db, actor, parsed_args, runtime_context or {})
+                    if spec.context_aware
+                    else spec.handler(db, actor, parsed_args)
+                )
+                if inspect.isawaitable(output):
+                    output = await asyncio.wait_for(output, timeout=spec.timeout_seconds)
+            except TimeoutError:
+                results.append(
+                    ToolExecutionResult(
+                        tool_name=tool_name,
+                        status="timeout",
+                        reason=f"L'outil a dépassé le délai maximal ({spec.timeout_seconds:.0f} s).",
+                    )
+                )
+                continue
+            except Exception as exc:
+                results.append(
+                    ToolExecutionResult(
+                        tool_name=tool_name,
+                        status="error",
+                        reason=f"L'outil a échoué ({type(exc).__name__}).",
+                    )
+                )
+                continue
             results.append(
                 ToolExecutionResult(
                     tool_name=tool_name,
@@ -324,10 +351,17 @@ class AgentSecurityGuard:
             return action
 
         spec = self.registry.get(action.tool_name)
-        if spec is None or not spec.is_allowed_for(actor):
+        allowed_now, deny_reason = (
+            is_tool_allowed_by_config(db, spec, actor)
+            if spec is not None
+            else (False, "Outil inconnu au moment de l'exécution.")
+        )
+        if spec is None or not allowed_now:
             action.status = "cancelled"
             action.decided_at = now
-            action.result_json = {"error": "Permissions insuffisantes au moment de l'exécution."}
+            action.result_json = {
+                "error": deny_reason or "Permissions insuffisantes au moment de l'exécution."
+            }
             db.commit()
             db.refresh(action)
             return action

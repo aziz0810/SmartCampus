@@ -79,7 +79,8 @@ def test_valid_citations_map_back_to_only_cited_passages_and_invalid_are_removed
     messages = service.calls[0]["messages"]
     assert messages[0] == {"role": "system", "content": answer.RAG_SYSTEM_PROMPT}
     assert messages[1] == {"role": "user", "content": "Je parle de la licence."}
-    assert "Combien coûtent les frais ?" in messages[2]["content"]
+    assert "Numbered passages (JSON source data)" in messages[2]["content"]
+    assert "Combien coûtent les frais ?" in messages[3]["content"]
 
 
 @pytest.mark.parametrize(

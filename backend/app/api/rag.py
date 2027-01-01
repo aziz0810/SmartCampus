@@ -19,6 +19,7 @@ from app.config import settings
 from app.db import get_db
 from app.llm.base import (
     LLMBadResponseError,
+    LLMContextLimitError,
     LLMRateLimitError,
     LLMTimeoutError,
     LLMUnavailableError,
@@ -43,7 +44,13 @@ logger = logging.getLogger(__name__)
 RAG_PROMPT_VERSION = "rag_answer_v1.md"
 MAX_RAG_BODY_BYTES = 64 * 1024
 bearer_scheme = HTTPBearer(auto_error=False)
-_LLM_ERRORS = (LLMBadResponseError, LLMRateLimitError, LLMTimeoutError, LLMUnavailableError)
+_LLM_ERRORS = (
+    LLMBadResponseError,
+    LLMContextLimitError,
+    LLMRateLimitError,
+    LLMTimeoutError,
+    LLMUnavailableError,
+)
 
 
 def _write_event(event: dict[str, object]) -> None:

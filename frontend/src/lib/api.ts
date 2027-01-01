@@ -27,6 +27,7 @@ export interface AgentSource {
   is_demo?: boolean;
   review_required?: boolean;
   source_url?: string | null;
+  consulted_on?: string | null;
 }
 
 export interface VisitorMessage {

@@ -17,9 +17,15 @@ from app.agent.registry import AgentActorContext
 from app.auth.dependencies import CandidateUser, require_staff_permission
 from app.auth.roles import CANDIDATE_ROLE_CODES
 from app.db import get_db
-from app.models.applications import CandidateProfile, Conversation
-from app.models.catalog import Qualification
+from app.models.applications import (
+    CandidateProfile,
+    Conversation,
+    EquivalenceRequest,
+    Preregistration,
+)
+from app.models.catalog import Formation, Qualification
 from app.models.identity import AppUser, Role
+from app.auth.roles import effective_staff_permissions
 from app.schemas.agent import FormationRecommendationOut, RecommendationsResponse
 from app.schemas.conversations import (
     CandidateProfileOut,
@@ -126,13 +132,62 @@ def get_my_recommendations(
     )
 
 
+def _scoped_candidate_ids(db: Session, staff: AppUser) -> set[int] | None:
+    """Return None for global admins; otherwise candidates linked to staff's institution or unassigned."""
+    perms = effective_staff_permissions(db, staff)
+    if staff.institution_id is None and "administration" in perms:
+        return None
+    if staff.institution_id is None:
+        return set()
+    own_prereq = set(
+        db.scalars(
+            select(Preregistration.candidate_id)
+            .join(Formation, Formation.id == Preregistration.formation_id)
+            .where(Formation.institution_id == staff.institution_id)
+        ).all()
+    )
+    own_equiv = set(
+        db.scalars(
+            select(EquivalenceRequest.candidate_id)
+            .join(Formation, Formation.id == EquivalenceRequest.target_formation_id)
+            .where(Formation.institution_id == staff.institution_id)
+        ).all()
+    )
+    other_prereq = set(
+        db.scalars(
+            select(Preregistration.candidate_id)
+            .join(Formation, Formation.id == Preregistration.formation_id)
+            .where(Formation.institution_id != staff.institution_id)
+        ).all()
+    )
+    other_equiv = set(
+        db.scalars(
+            select(EquivalenceRequest.candidate_id)
+            .join(Formation, Formation.id == EquivalenceRequest.target_formation_id)
+            .where(Formation.institution_id != staff.institution_id)
+        ).all()
+    )
+    all_candidates = set(
+        db.scalars(
+            select(AppUser.id)
+            .join(Role, Role.id == AppUser.role_id)
+            .where(func.lower(Role.code).in_(CANDIDATE_ROLE_CODES))
+        ).all()
+    )
+    other_only = (other_prereq | other_equiv) - (own_prereq | own_equiv)
+    return all_candidates - other_only
+
+
 @router.get("", response_model=list[CandidateSummaryForStaff])
 def list_candidates_for_staff(
-    _: StaffReader,
+    staff: StaffReader,
     db: Annotated[Session, Depends(get_db)],
 ) -> list[CandidateSummaryForStaff]:
-    """List candidates (accessible only to responsables with staff permissions)."""
-    rows = db.execute(
+    """List candidates (scoped to the responsable's institution unless global admin)."""
+    allowed_ids = _scoped_candidate_ids(db, staff)
+    if allowed_ids is not None and not allowed_ids:
+        return []
+    statement = (
         select(
             AppUser,
             CandidateProfile,
@@ -144,7 +199,10 @@ def list_candidates_for_staff(
         .where(func.lower(Role.code).in_(CANDIDATE_ROLE_CODES))
         .group_by(AppUser.id, CandidateProfile.id)
         .order_by(AppUser.id.desc())
-    ).all()
+    )
+    if allowed_ids is not None:
+        statement = statement.where(AppUser.id.in_(allowed_ids))
+    rows = db.execute(statement).all()
     return [
         CandidateSummaryForStaff(
             user_id=candidate.id,
@@ -163,9 +221,15 @@ def list_candidates_for_staff(
 @router.get("/{candidate_id}", response_model=CandidateProfileOut)
 def get_candidate_for_staff(
     candidate_id: int,
-    _: StaffReader,
+    staff: StaffReader,
     db: Annotated[Session, Depends(get_db)],
 ) -> CandidateProfileOut:
+    allowed_ids = _scoped_candidate_ids(db, staff)
+    if allowed_ids is not None and candidate_id not in allowed_ids:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Candidat introuvable.",
+        )
     candidate = db.scalar(
         select(AppUser)
         .options(joinedload(AppUser.role))
